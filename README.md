@@ -28,6 +28,7 @@ js/shell.js         the Odin app bar and sidebar, shared by every page
 css/styles.css      design tokens + all styling
 js/data.js          synthetic device data and the model catalogue
 js/app.js           search, sort, filter, pagination, CSV export
+js/device-admin.js    the Device Admin table and its in-place row editor
 assets/devices/     device photos exported from Figma
 assets/icons/       nav + UI icons exported from Figma
 assets/brand/       logomark and avatar
@@ -38,6 +39,26 @@ Every page renders the Odin shell from `js/shell.js` and then moves its own
 sidebar are defined once. The Devices group in that nav is **Device list**
 (`devices.html`) and **Orders** (`orders.html`); the ordering flow has no nav
 item of its own yet, so it keeps *Device list* highlighted.
+
+*Orders* carries `assets/icons/order-cart.svg` — a ruled page with a shopping
+cart — and *Device list* the card reader; the two shared one icon until the
+user asked for the change.
+
+That group carries a third item, **Device Admin** (`device-admin.html`), but
+only while the prototype bar's *Ordering as* is set to **Internal ops**: it is
+where internal operations sees every device on offer in both regions and edits
+its status and stock, under a cog (`assets/icons/cog.svg`). Both icons were
+drawn to the sidebar set's conventions rather than exported from Figma — see
+HANDOVER.md, *Decisions*. `js/shell.js` filters it
+out for a merchant, which is why every page loads the state module before it
+calls `renderShell()`.
+
+What ops sets there governs the flow: a device switched off, or at zero stock,
+is dimmed and badged on the catalogue and cannot be added to a cart; quantities
+are capped at stock wherever they are typed (`setQty()` enforces it); a cart
+that has gone stale is flagged at the checkout and blocks submit; and placing
+an order takes its devices out of stock. Nothing puts stock back — see
+HANDOVER.md, *Open items*.
 
 The Devices page's single action, **+ Order Devices**, uses `.btn--brand` —
 Xplor Pay purple rather than Odin green, marking the doorway into the Atlas
@@ -97,8 +118,9 @@ the **Order devices** button on the Devices page.
 | Detail | `device.html?id=…` | Specs, accessories, quantity, Add to cart |
 | Checkout | `checkout.html` | Line items, totals, ordering-for, address, submit; *Edit order* opens the Cart dialog |
 | Confirmation | `checkout.html` after submit | Order number and what happens next |
-| Orders | `orders.html` | Submitted orders with status *In transit* |
+| Orders | `orders.html` | Submitted orders with status *In transit* and an **Order type** of *New devices* or *Replacement devices*; carries the same *Order devices* control as the Devices page |
 | Order summary | `order-summary.html?no=…` | One order: status, address, lines, totals |
+| Device Admin | `device-admin.html` | Internal ops only, both phases: every device's status, stock and price, with status and stock edited in place |
 
 ## Where the flow lives
 

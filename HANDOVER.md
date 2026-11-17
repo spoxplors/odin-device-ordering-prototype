@@ -9,7 +9,7 @@ covers the same ground in more detail for the Devices page and the flow.
 
 ## Where this stands
 
-Four things exist and work:
+Five things exist and work:
 
 1. **The Odin Devices list page** (`devices.html`) — a static replica of the live
    portal page, styled in Odin green. Its table is empty in Phase 1 and holds
@@ -18,10 +18,17 @@ Four things exist and work:
    **Atlas** tokens in Xplor Pay purple, entered from the *Order devices* button
    on the Devices page. Which phase is live is a setting, not a separate set of
    pages: see *Phases are a setting* below.
-3. **`index.html`** — the way in. It carries the opportunity statement and
+3. **A Device Admin page** (`device-admin.html`) — internal ops only, in
+   both phases: every device on offer in both regions, with its status, stock
+   and price, and status and stock editable in place. The nav item and the
+   page are hidden from a merchant. **What ops sets there governs the
+   ordering flow**: an unavailable device cannot be added to a cart, a
+   quantity cannot exceed stock, a stale cart is refused at the checkout, and
+   placing an order takes its devices out of stock. See *Decisions*.
+4. **`index.html`** — the way in. It carries the opportunity statement and
    one *Start Prototype* button, which always opens Phase 1. **Read the
    warning in *Publishing* before pushing it:** its copy is internal.
-4. **A published copy.** The whole prototype is on GitHub Pages at
+5. **A published copy.** The whole prototype is on GitHub Pages at
    <https://spoxplors.github.io/odin-device-ordering-prototype/> so the link can
    be shared with colleagues. Read *Publishing* below before pushing anything.
 
@@ -52,13 +59,36 @@ has asked for it; it would be real work.
 
 Most recent round of changes, in order:
 
+- **Internal ops has a Device Admin page.** A third item in the sidebar's
+  **Devices** group, shown only while *Ordering as* is **Internal ops**, opens
+  `device-admin.html`: one row per device across both regions, with device
+  name, region, status, stock and price, and *Edit* on each row turning Status
+  and Stock into controls in place. Saving writes `state.deviceSupply`
+  through `setDeviceSupply()`, so the values survive navigation and a region
+  switch and are cleared only by *Reset prototype*. Four bullets in
+  *Decisions* cover the shape of it.
+- **Availability and stock now govern the ordering flow**, in both phases and
+  both modes, which the user asked for after the page itself. A withdrawn
+  device keeps its place in the catalogue, dimmed and badged *Not available*,
+  and its detail page refuses *Add to cart* with the reason; one at zero stock
+  reads *Out of stock* the same way. The quantity stepper is capped at what is
+  left after what is already in the cart, `setQty()` enforces the same ceiling
+  for every control that writes a quantity, the checkout refuses to submit a
+  cart the current supply will not honour and says which line is wrong, and
+  **placing an order takes its devices out of stock** — so the Device Admin
+  figures move as orders are placed. Four bullets in *Decisions*.
 - **Order devices is a dropdown in Phase 2, with a replace path behind it.**
   *Order new devices* is the flow as it was; *Replace existing device* opens a
   dialog to pick which devices this order replaces, and that list is then
-  carried through the checkout, the confirmation and the order summary. See
-  the bullet in *Decisions*.
+  carried through the checkout, the confirmation and the order summary. The
+  control is on **both** `devices.html` and `orders.html`, from the same
+  script, and the dialog's header row carries a *select all*. See the bullet
+  in *Decisions*.
+- **Orders has an Order type column** — *Replacement devices* when the order
+  carries a replacement list, *New devices* when it does not. See the bullet
+  in *Decisions*.
 - **The Devices table has one existing device, in Phase 2 only.** An Ingenico
-  Lane 3600 at Clubessential, ordered 10 March 2025 and Activated. It is
+  Lane 3000 at Clubessential, ordered 10 March 2025 and Activated. It is
   hand-written in `js/data.js` and carries `phase2Only`, so Phase 1 still opens
   on *No devices yet.* See the bullet in *Decisions*.
 - **Device images no longer overflow their box in Safari.** The image boxes
@@ -173,12 +203,13 @@ No build step, no dependencies.
 |---|---|
 | `index.html` | Starter page — the opportunity statement and the one way in. `css/prototype-start.css` |
 | `devices.html` | Devices list (Odin green). `css/styles.css`, `js/app.js`, `js/data.js`, plus the ordering state module for the prototype bar and, in Phase 2, the Atlas stylesheets for the Order devices control |
-| `js/replace-devices.js` | The Order devices control on `devices.html` and the Replace existing device dialog behind it |
-| `js/shell.js` | The Odin app bar and sidebar, shared by all six pages; also the sidebar's collapse toggle |
+| `js/replace-devices.js` | The Order devices control on `devices.html` **and** `orders.html`, and the Replace existing device dialog behind it. Each page supplies an empty `#order-action` and an `#atlas-layer` |
+| `device-admin.html` | Device Admin — every device's status, stock and price, editable in place. Internal ops only. `js/device-admin.js` |
+| `js/shell.js` | The Odin app bar and sidebar, shared by all seven pages; also the sidebar's collapse toggle, and the ops-only nav item |
 | `order.html` | Catalogue — device cards. No filters, no *Deliver to* |
 | `device.html?id=…` | Device detail — specs, accessories, quantity, Add to cart |
 | `checkout.html` | Checkout, the Cart dialog behind *Edit order*, and the confirmation screen after submit |
-| `orders.html` | Submitted orders, status *In transit*; rows open a summary |
+| `orders.html` | Submitted orders, status *In transit*, Order type *New devices* / *Replacement devices*; rows open a summary. Carries the same Order devices control as the Devices page |
 | `order-summary.html?no=…` | One order: status, address, lines, totals |
 | `css/atlas.css` | Atlas design tokens (Light + Xplor Pay purple) |
 | `css/atlas-components.css` | Atlas primitives built on those tokens |
@@ -395,6 +426,90 @@ anything already crawled may persist in caches for a while.
 - **The Merchant / Internal ops toggle moved into that bar**, out of the
   *Ordering for* card on checkout. It is a prototype setting, not something a
   real user would flip mid-checkout. The business and merchant pickers stayed.
+- **Two nav icons are drawn here, not exported from Figma.** Neither a
+  document-with-cart nor a cog existed in `assets/icons/`, so
+  `order-cart.svg` (Orders, every phase and both modes) and `cog.svg` (Device
+  Admin) were drawn to the set's own conventions — 20×20 box, 1.6 stroke,
+  round caps and joins, `#667085` — the way the Reversals icon already was.
+  The user supplied a reference image for the Orders one: a page of ruled
+  lines with a shopping cart over its bottom-right corner, which is why the
+  document's outline stops short of that corner rather than running behind
+  the cart. Device Admin was on `user-settings.svg` before this, which is
+  **mislabelled — it draws a bar chart**, and is what made the item look like
+  a report. The file is left alone in case something else wants it.
+  **`payment-device.svg` is the odd one out in the sidebar**: it strokes
+  `#101828` where every other nav icon strokes `#667085`, so *Device list*
+  reads heavier than the two items under it. It came that way from Figma and
+  was left as it is rather than changed unasked.
+- **Device Admin is internal ops only, and the nav knows it.** The item in
+  `NAV_GROUPS` in `js/shell.js` is marked `opsOnly`, and `navGroupsForMode()`
+  drops it unless `isOps()` — along with any group it would leave empty,
+  which nothing does today. **It sits inside the existing Devices group**,
+  under *Device list* and *Orders*, on the user's instruction: it is device
+  administration and belongs with the device items rather than in a group of
+  its own at the foot of the nav, which is where it first landed. It was
+  called *Admin Settings* then, and the files were renamed to match in the
+  same round: `admin-settings.html` and `js/admin-settings.js` became
+  `device-admin.html` and `js/device-admin.js`, and the nav key went with
+  them. **The old path is not redirected**, so any link to
+  `admin-settings.html` — including one already shared from the live site —
+  404s. A one-line meta-refresh stub at the old name would fix that if it
+  turns out anyone had one. That is why **`devices.html` now loads
+  `js/devices-catalogue.js` and `js/order.js` BEFORE it calls
+  `renderShell()`** — it was the one page that called the shell first, and the
+  nav cannot ask the mode before the state module exists. The page itself does
+  not rely on the hidden nav item: reached directly in merchant mode it shows
+  a callout pointing at the prototype bar, because the mode is a prototype
+  setting and a reviewer can be standing on the URL when they flip it.
+- **The page is Atlas, not Odin green.** It is where internal ops sets up what
+  the Atlas ordering flow offers, so it is read as part of that flow and uses
+  its tokens, its `.otable` and its `.card`. `devices.html` stays green; this
+  is not a second exception to the colour split, it is the flow's own system
+  on a flow page.
+- **Editing is in place, not in a drawer.** The user offered either; a row has
+  two editable fields, and a drawer would wrap a two-field change in a layer
+  of chrome and a round trip. *Edit* turns that row's Status and Stock cells
+  into controls and the button into Save / Cancel, Enter saves, Escape
+  cancels, and **one row is open at a time** — so there is never a screenful
+  of half-made edits with a single Submit at the bottom to reason about. A
+  refused save keeps what was typed rather than resetting the box, and a save
+  raises the same toast the cart uses.
+- **Only status and stock are editable.** Price is the user's own figure and
+  region is a property of the device, not a setting — both are shown and
+  neither is editable. The page lists **every** device rather than the current
+  region's, which is what the Region column is for.
+- **Stock and availability survive a region switch**, unlike the cart, the
+  address and the orders. They are catalogue configuration covering both
+  regions, set by ops rather than by the person ordering, so `setRegion()`
+  leaves `state.deviceSupply` alone; *Reset prototype* is what clears it, back
+  to `DEVICE_SUPPLY_DEFAULTS` in `js/devices-catalogue.js`. Those opening
+  numbers are **invented**, like shipping and tax.
+- **An unavailable device is dimmed, not removed.** It keeps its catalogue
+  card with a *Not available* or *Out of stock* badge, and the card is still a
+  link, because the specs are worth reading either way — a merchant who was
+  sent a link should be told the device is off rather than left wondering
+  where it went. *Add to cart* is where the refusal happens, with the reason
+  said in a callout rather than left to a dead button.
+- **Stock is a ceiling, not a warning.** `maxOrderable()` is stock, or 0 if
+  ops has the device switched off, and **`setQty()` in `js/order.js` clamps to
+  it** — so the detail page's stepper, the cart dialog's stepper and
+  `addToCart()` all land inside it without each re-deriving the rule. The
+  detail page counts what is already in the cart as spoken for, which is why
+  a cart holding all the stock says so instead of offering a stepper.
+- **A stale cart is flagged, not silently corrected.** Ops can withdraw a
+  device or cut its stock while it sits in a cart, and the cart outlives the
+  session in `localStorage`. `cartIssues()` is the check; the checkout shows
+  an error callout with an *Edit order* button, marks the offending line, and
+  **disables submit** until it is fixed. What to drop is the merchant's call,
+  not the prototype's — but `setQty()` will not let them go back up.
+- **Placing an order takes stock down; it does not change availability.**
+  `submitOrder()` calls `takeStockForOrder()`, so a device can sell out
+  through the flow and then read *Out of stock* everywhere. Availability stays
+  ops's own switch: selling out and being withdrawn are different things and
+  the catalogue says which is which. Orders placed before this existed took
+  nothing, and *Reset prototype* puts every figure back to
+  `DEVICE_SUPPLY_DEFAULTS`. **Nothing puts stock back** — there is no returns
+  or cancellation path, and nobody has asked for one.
 - **Phase 2 has no separate review screen.** flow.md gives one; the user chose
   to put payment on the checkout page instead, so the checkout is the review.
 - **A standard merchant pays by card, with no choice offered.** The *Pay by
@@ -555,9 +670,13 @@ anything already crawled may persist in caches for a while.
     are invented, like everything else in `js/data.js`. The dates are built in
     **local** time so the table reads 10 March 2025 wherever it is opened — a
     `Date.UTC` would render as the 9th west of Greenwich.
-  - This Lane 3600 is the table's own legacy model from `MODELS`, with its own
-    photo; it is not the Canadian catalogue device of the same name, and
-    nothing ties the row to the region setting.
+  - **The model is an Ingenico Lane 3000**, changed from a Lane 3600 at the
+    user's instruction on 17 Nov. Either way it is the table's own legacy
+    model from `MODELS` in `js/data.js`, with its own photo, and NOT a device
+    from the ordering catalogue — nothing ties the row to the region setting.
+    The Lane 3600 the Canadian catalogue sells is a different record in a
+    different file (`js/devices-catalogue.js`) and was not touched; the two
+    merely used to share a name, which is the trap this bullet exists for.
   **Ordering does not fill it back in.** Submitted orders live in
   `state.orders` under `odin.deviceOrdering.v1`; this table renders
   `DEVICE_ROWS` from `js/data.js`, and `js/app.js` is wrapped in an IIFE whose
@@ -596,9 +715,11 @@ anything already crawled may persist in caches for a while.
 - **Merchant self-serve and internal ops**, where ops must pick the merchant
   before submit.
 - **Orders has its own nav item.** The Devices group is *Device list* →
-  `devices.html` and *Orders* → `orders.html`, both on the same icon, as the
-  user's mockup shows. That is why the Devices page no longer carries a
-  *Device orders* button: the nav covers it.
+  `devices.html` and *Orders* → `orders.html`. That is why the Devices page no
+  longer carries a *Device orders* button: the nav covers it. The two shared
+  one icon — the user's mockup put them both on `payment-device.svg` — until
+  the user asked for Orders to carry a document-and-cart instead; see the
+  icons bullet below.
 - **One purple button on the Devices page.** *+ Order Devices* uses
   `.btn--brand` in `css/styles.css` — Xplor Pay purple on an otherwise green
   page, marking the doorway into the Atlas flow. Its three values mirror the
@@ -632,6 +753,26 @@ anything already crawled may persist in caches for a while.
   `fleetRows()` with a checkbox per row. *Continue* is disabled until at least
   one row is ticked, records the picks and goes to `order.html`; the flow from
   there is untouched. `js/replace-devices.js` owns all of it.
+  - **It is on `orders.html` too**, at the user's instruction, and from the
+    same script rather than a copy: both pages supply an empty `#order-action`
+    for the control and an `#atlas-layer` for the dialog, and both render the
+    shell in a script of its own *before* loading `js/data.js` and
+    `js/replace-devices.js`, because the control runs on load and looks for a
+    mount the template has to be in the page to provide. `orders.html` now
+    loads `js/data.js` as well, for `fleetRows()`.
+  - **The one thing that differs between the two pages is the button class.**
+    The script asks `host.closest('.atlas')`: `devices.html` is an Odin page
+    and its Phase 1 button is `btn--brand`, Odin's own purple, while
+    `orders.html` is already inside the flow's `.atlas` wrapper, where that
+    Odin class has no scoped rules to match and `btn--primary` is the same
+    control. Both resolve to `rgb(121, 62, 247)` — checked, not assumed. For
+    the same reason the Phase 2 control sets `host.className` to `atlas` only
+    on the Devices page.
+  - **The dialog's header row carries a *select all*.** It drives every row
+    box; `syncSelection()` drives it back, including the native half-tick
+    (`indeterminate`) when only some rows are ticked, so the box, the count
+    and *Continue* can never disagree. It renders only when there are rows,
+    because an empty fleet returns a paragraph instead of the table.
   - **Both are Atlas on an Odin page**, which the user chose when asked: they
     belong to the ordering flow rather than to the portal page they sit on.
     That is why `devices.html` now loads `css/atlas.css`,
@@ -754,13 +895,24 @@ open question in flow.md.
     unchanged: what happens to a merchant with no payout due, and whether it
     survives into Phase 3. flow.md still lists it.
 11. **Replacing a device changes nothing about that device.** The order
-    records what it replaces and three screens show it, but the replaced
-    device stays *Activated* in the Devices table, and `orders.html` gives no
-    sign that an order was a replacement — only the summary behind a row
-    does. Both follow from the same gap as *Ordering does not fill it back in*
-    in *Decisions*: nothing connects a placed order back to the table.
-    Neither has been asked for.
-12. flow.md lists **six open questions** that are still open — notably where
+    records what it replaces, and `orders.html` now says so in its **Order
+    type** column — *Replacement devices* when `order.replacing` has anything
+    in it, *New devices* when it does not, read off the order rather than off
+    current state so an order keeps its own answer. Orders placed before that
+    list existed, and every Phase 1 order, read as *New devices*, which is
+    what they are. But the replaced device itself stays *Activated* in the
+    Devices table: that follows from the same gap as *Ordering does not fill
+    it back in* in *Decisions* — nothing connects a placed order back to the
+    table — and it has not been asked for.
+13. **Stock only ever goes down.** Orders take stock; nothing puts it back,
+    because the prototype has no cancellation, return or failed-delivery path
+    and an order's status never changes after it is placed. Ops can always
+    type the number back in on the Device Admin page, which is the only
+    correction there is. Related: an order placed *before* this round took no
+    stock, and a government order sits at *Awaiting purchase order* with its
+    stock already taken, which may or may not be what the real process
+    wants — worth asking whoever owns fulfilment.
+14. flow.md lists **six open questions** that are still open — notably where
     the flow is entered in real Odin, which users may order, and how the
     *In transit* update reaches Odin.
 
@@ -866,17 +1018,22 @@ Regions — check both, because almost everything below now has two answers:
   States and **GST (5%)** with a calculated amount in Canada
 - the two Ingenico renders sit on the sunken image box with no visible white
   rectangle around them, on both the card and the detail page
-- in Phase 2 *Order devices* opens a menu, and in Phase 1 it is a plain button
-  that goes straight to the catalogue. *Order new devices* goes there too, with
-  nothing carried. *Replace existing device* opens a dialog whose *Continue* is
+- *Order devices* behaves the same on **both** the Devices page and Orders: in
+  Phase 2 it opens a menu, and in Phase 1 it is a plain button that goes
+  straight to the catalogue. *Order new devices* goes there too, with
+  nothing carried. *Replace existing device* opens a dialog whose header row
+  ticks and clears every row at once, and shows a half-tick while only some are
+  ticked, and whose *Continue* is
   dead until a row is ticked — tick one, continue, and the checkout shows
   **Devices being replaced** under the device lines, the confirmation shows a
   **Replacing** row, and the order's summary shows a *Devices being replaced*
   card. An ordinary order shows none of the three, and neither does a Phase 1
   order placed after a Phase 2 session
+- every order on `orders.html` shows an **Order type**: *Replacement devices*
+  for one placed through the replace path, *New devices* for every other
 - the Devices table is empty in Phase 1 — *No devices yet.*, *Viewing 0 - 0*,
   both pager buttons disabled — and in Phase 2 holds the single Ingenico Lane
-  3600 row, Clubessential / Front Desk 1, **Created at March 10, 2025**,
+  3000 row, Clubessential / Front Desk 1, **Created at March 10, 2025**,
   Activated. Switch phase in the bar and the row comes and goes on reload.
   Searching for a name that is not there must say *No devices match these
   filters* in Phase 2 and *No devices yet.* in Phase 1
@@ -884,6 +1041,64 @@ Regions — check both, because almost everything below now has two answers:
   the catalogue cards, both Victa detail pages (their renders are tall
   portraits, which is what broke) and the thumbnails in the *Edit order*
   dialog. The WebKit-only way to check this without Safari is in *Gotchas*.
+
+Nav icons, every phase and both modes:
+
+- **Orders** carries a ruled page with a shopping cart over its bottom-right
+  corner, no longer the card-reader *Device list* shares. Check it at the
+  sidebar's own 20px, not just zoomed: the cart must still read as a cart
+- **Device Admin** carries a cog, not the bar chart `user-settings.svg` drew
+- both sit at the same weight as the rest of the nav; *Device list* is
+  deliberately darker, which is the pre-existing `payment-device.svg`
+- collapsed to the 72px rail, both still show and keep their tooltips
+
+Device Admin, in **both** phases:
+
+- with *Ordering as* on **Internal ops**, **Device Admin** is the third item
+  in the sidebar's **Devices** group — under *Device list* and *Orders* — on
+  every page, and it is **gone** on **Merchant**, leaving that group its
+  original two items. Switch the bar on any page and it comes and goes on the
+  reload
+- the page lists all four devices whatever the Region is set to, each with its
+  own region, its own currency (`$522.17 USD`, `$400.00 CAD`) and the opening
+  stock from `DEVICE_SUPPLY_DEFAULTS` — 48, 32, 25, 6
+- *Edit* on a row tints it, puts a Status select and a Stock box in it and
+  focus in the select; Save writes the row and raises a toast, Cancel and
+  Escape discard, Enter saves, and focus lands back on that row's *Edit*
+  either way. Opening a second row closes the first
+- an empty or fractional stock value is refused with *Enter a whole number
+  between 0 and 9999.* under the box, the row stays open with what was typed
+  still in it, and `odin.deviceOrdering.v1` is untouched
+- a saved row survives navigating away and back, and a **region switch**: set
+  Victa Mobile to *Not available*, switch to Canada and back, and it is still
+  *Not available* — unlike the cart and the orders, which the switch discards
+- *Reset prototype* puts every row back to its opening status and stock
+- reached in merchant mode (type the URL in), the page shows the *Admin
+  Settings is internal ops only* callout and no table
+
+What ops sets there must reach the flow, in **both** phases and **both** modes:
+
+- set a device to **Not available**: its catalogue card dims and badges *Not
+  available*, the card still opens, and its detail page shows *Not available
+  to order* with *Add to cart* disabled. Set its stock to **0** instead and
+  the same happens with *Out of stock* wording
+- a device with stock left caps the stepper: with 3 in stock, typing 5 gives
+  3, *+* stops at 3, and the line under the stepper reads *3 in stock*. Add
+  all 3 and the stepper is replaced by *All stock is already in your cart*
+- cut the stock of something already in a cart — from the Device Admin page
+  in another tab, or by hand in `localStorage` — and the checkout shows a red
+  *A device in your cart is unavailable* callout with an *Edit order* button,
+  a red note on that line, and **submit disabled**. The cart dialog caps that
+  row's *+*, says *Only N … in stock* under the name, and stepping down fixes
+  the line; submit then works
+- **placing an order takes its devices out of stock**: order the last one and
+  the catalogue reads *Out of stock*, the detail page refuses, and the Admin
+  Settings row reads 0. Phase 1 takes stock the same way, with the 100% beta
+  discount and a $0.00 total untouched
+- nothing puts stock back, in either phase — there is no cancellation path
+- `devices.html` still works after its scripts were reordered: Phase 1 empty
+  with *Viewing 0 - 0*, Phase 2 with the Lane 3000 row, filters, sorting and
+  export unchanged, and no console errors
 
 Phase 2:
 
@@ -927,7 +1142,8 @@ Both phases:
   pagination buttons disabled, and the filter panel still fully populated —
   and it reads the same in Phase 2. The wording switches back to *No devices
   match these filters.* only if `DEVICE_ROWS` is given rows again
-- the bar appears on all six pages, `devices.html` included, but not on
+- the bar appears on all seven pages, `devices.html` and
+  `device-admin.html` included, but not on
   `index.html` — and the Devices table, its filters, sorting and
   export still work, which is what the `js/app.js` IIFE protects
 
@@ -984,7 +1200,7 @@ After a push, verify on the **live site** as well as localhost. Case-sensitive
 paths and files left out of the commit only fail there: load each page and
 check the network panel for anything that is not 200.
 
-The sidebar's collapse button should work on all six shell pages and survive
+The sidebar's collapse button should work on all seven shell pages and survive
 navigation between them: collapse it on the Devices page, click through to the
 catalogue and the checkout, and it should still be a 72px rail with the chevron
 pointing right and each icon showing its label on hover. Clicking it again

@@ -129,9 +129,9 @@ function modelByName(name) {
    2025 wherever it is opened; a UTC date renders as the 9th west of
    Greenwich. The time of day, the activation date, the id, the device name
    and the merchant are invented, as all data in this file is. */
-const LANE_3600 = modelByName('Ingenico Lane 3600');
-const LANE_3600_ORDERED = new Date(2025, 2, 10, 9, 42);
-const LANE_3600_ACTIVATED = new Date(2025, 2, 14, 14, 18);
+const LANE_3000 = modelByName('Ingenico Lane 3000');
+const LANE_3000_ORDERED = new Date(2025, 2, 10, 9, 42);
+const LANE_3000_ACTIVATED = new Date(2025, 2, 14, 14, 18);
 
 const EXISTING_DEVICES = [
   {
@@ -139,14 +139,14 @@ const EXISTING_DEVICES = [
     business: 'Clubessential',
     merchant: 'Clubessential',
     deviceName: 'Front Desk 1',
-    model: LANE_3600.name,
-    modelImg: LANE_3600.img,
-    modelFit: LANE_3600.fit,
-    modelInset: LANE_3600.inset,
-    createdAt: LANE_3600_ORDERED,
-    updatedAt: LANE_3600_ACTIVATED,
-    createdLabel: formatDate(LANE_3600_ORDERED),
-    updatedLabel: formatDate(LANE_3600_ACTIVATED),
+    model: LANE_3000.name,
+    modelImg: LANE_3000.img,
+    modelFit: LANE_3000.fit,
+    modelInset: LANE_3000.inset,
+    createdAt: LANE_3000_ORDERED,
+    updatedAt: LANE_3000_ACTIVATED,
+    createdLabel: formatDate(LANE_3000_ORDERED),
+    updatedLabel: formatDate(LANE_3000_ACTIVATED),
     status: 'Activated',
     phase2Only: true
   }

@@ -25,25 +25,47 @@
     <div class="page">
       <div class="page__head">
         <h1 class="t-page-title">Orders</h1>
-        <a class="btn btn--primary" href="order.html">
-          <span class="ms" aria-hidden="true">add</span>Order Devices
-        </a>
+        <!-- The same Order devices control the Devices page carries, and the
+             same script behind it: a plain link in Phase 1, the two-option
+             dropdown in Phase 2. Left empty rather than holding the Phase 1
+             button, so the control cannot flash the wrong shape before
+             js/replace-devices.js runs. -->
+        <div id="order-action"></div>
       </div>
       <div class="card card--flush" id="panel"></div>
     </div>
   </div>
 </template>
 
+<!-- Where the Replace existing device dialog is mounted: inside `.atlas` for
+     the token scope, and outside the page so no layout here can clip it. -->
+<div class="atlas" id="atlas-layer"></div>
+
 <script src="js/shell.js"></script>
 <script src="js/devices-catalogue.js"></script>
 <script src="js/order.js"></script>
+<!-- The shell is rendered on its own, before the two scripts below: both the
+     fleet in js/data.js and the control in js/replace-devices.js run as soon
+     as they load, and the control looks for an `#order-action` that only
+     exists once the template is in the page. Same order as devices.html. -->
+<script>renderShell('orders').append(document.getElementById('page-template').content);</script>
+<script src="js/data.js"></script>
+<script src="js/replace-devices.js"></script>
 <script src="js/prototype-bar.js"></script>
 <script>
-renderShell('orders').append(document.getElementById('page-template').content);
-
 function statusBadge(status) {
   const cls = status === 'In transit' ? 'badge--brand' : 'badge--neutral';
   return '<span class="badge ' + cls + '">' + esc(status) + '</span>';
+}
+
+/* What kind of order this was, read off the order itself rather than off the
+   current state: whether devices were picked in the Replace existing device
+   dialog is snapshotted onto `replacing` at submit, so an order keeps its own
+   answer long after the next one has been started. Orders placed before that
+   list existed, and every Phase 1 order, have nothing there and read as new
+   devices — which is what they are. */
+function orderType(order) {
+  return (order.replacing || []).length ? 'Replacement devices' : 'New devices';
 }
 
 function render() {
@@ -59,7 +81,8 @@ function render() {
     '<table class="otable">' +
       '<thead><tr>' +
         '<th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Merchant</th>' +
-        '<th scope="col">Devices</th><th scope="col">Shipping to</th><th scope="col">Total</th><th scope="col">Status</th>' +
+        '<th scope="col">Devices</th><th scope="col">Order type</th>' +
+        '<th scope="col">Shipping to</th><th scope="col">Total</th><th scope="col">Status</th>' +
       '</tr></thead><tbody>' +
       state.orders.map(function (o) {
         const devices = o.lines.map(function (l) { return l.qty + ' × ' + l.name; }).join(', ');
@@ -72,6 +95,7 @@ function render() {
           '<td>' + esc(formatPlaced(o.placedAt)) + '</td>' +
           '<td>' + esc(o.merchant) + '</td>' +
           '<td>' + esc(devices) + '</td>' +
+          '<td>' + esc(orderType(o)) + '</td>' +
           '<td>' + esc(dest) + '</td>' +
           '<td>' + esc(money(o.total, o.region)) + '</td>' +
           '<td>' + statusBadge(o.status) + '</td>' +

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Devices page — the Order devices action, and the Replace existing device
-   dialog behind its second option.
+   The Order devices action, and the Replace existing device dialog behind its
+   second option.
 
    Phase 1 is untouched: one button, straight to the ordering flow, exactly as
    it was. Phase 2 turns the same button into a dropdown with two ways in:
@@ -8,6 +8,10 @@
      Order new devices       → order.html, the flow as it already exists
      Replace existing device → pick the devices being replaced, then the same
                                flow, carrying that list with it
+
+   TWO pages mount this — devices.html and orders.html — because both offer
+   Order devices and the two must behave identically; each supplies an empty
+   `#order-action` for the control and an `#atlas-layer` for the dialog.
 
    The control and the dialog are Atlas, not Odin, because they belong to the
    ordering flow rather than to the portal page they sit on — which is why
@@ -22,6 +26,13 @@
 
   const host = document.getElementById('order-action');
   if (!host) return;
+
+  /* Whether the page has already put this control inside the flow's `.atlas`
+     wrapper. devices.html has not — its head is an Odin page, so the control
+     carries its own scope and the Phase 1 button is Odin's purple. orders.html
+     has: that whole page is built in Atlas, where the Odin class would find no
+     rules and the Atlas primary is the same control. */
+  const inAtlas = !!host.closest('.atlas');
 
   /* Where the dialog is mounted. It has to be inside an `.atlas` element to be
      in the token scope, and outside the section header so the page's own
@@ -39,14 +50,19 @@
 
   function renderAction() {
     if (!isPhase2()) {
-      /* The Phase 1 button, unchanged: an ordinary link, Odin's own purple. */
+      /* The Phase 1 button: an ordinary link, purple either way — Odin's own
+         on the Odin page, the Atlas primary where the page is already Atlas. */
       host.className = '';
       host.innerHTML =
-        '<a class="btn btn--brand" href="order.html">' + PLUS_ICON + 'Order Devices</a>';
+        '<a class="btn ' + (inAtlas ? 'btn--primary' : 'btn--brand') + '" href="order.html">' +
+          PLUS_ICON + 'Order Devices</a>';
       return;
     }
 
-    host.className = 'atlas';
+    /* Scoping the control itself only where the page has not already done it;
+       a nested `.atlas` would work, but it reads as a second system starting
+       here rather than as part of the one around it. */
+    host.className = inAtlas ? '' : 'atlas';
     host.innerHTML =
       '<span class="menu-wrap">' +
         '<button class="btn btn--primary" type="button" id="order-menu-btn" ' +
@@ -148,7 +164,11 @@
 
     return '<table class="otable picker">' +
       '<thead><tr>' +
-        '<th scope="col"><span class="sr-only">Select</span></th>' +
+        /* Select all. It is only ever rendered with rows under it, because the
+           empty fleet returns above this. syncSelection() keeps it honest as
+           individual rows are ticked, including the half-ticked state. */
+        '<th scope="col"><input type="checkbox" id="replace-all" ' +
+          'aria-label="Select all devices"></th>' +
         '<th scope="col">Device</th>' +
         '<th scope="col">Model</th>' +
         '<th scope="col">Merchant</th>' +
@@ -173,15 +193,31 @@
       .map(function (tr) { return tr.dataset.id; });
   }
 
-  /* Continue is the only way out that carries anything, so it is disabled
+  /* Everything that depends on what is ticked, in one place so the three ways
+     of ticking — a row, the box in it, and select all — cannot leave the
+     dialog describing a selection it does not have.
+
+     Continue is the only way out that carries anything, so it is disabled
      until at least one device is ticked — the user asked for 1 or more. */
-  function syncContinue() {
+  function syncSelection() {
     const btn = document.getElementById('replace-continue');
     if (!btn) return;
+
+    const rows = document.querySelectorAll('#replace-modal tbody tr');
     const n = selectedIds().length;
+
     btn.disabled = n === 0;
     document.getElementById('replace-count').textContent =
       n === 0 ? 'No devices selected' : n + (n === 1 ? ' device selected' : ' devices selected');
+
+    /* Select all follows the rows rather than leading them: part-way through
+       it is indeterminate, which is the native control's own half-tick and
+       the reason this is not just `checked = n > 0`. */
+    const all = document.getElementById('replace-all');
+    if (all) {
+      all.checked = rows.length > 0 && n === rows.length;
+      all.indeterminate = n > 0 && n < rows.length;
+    }
   }
 
   function openPicker() {
@@ -236,9 +272,23 @@
       tr.addEventListener('click', function (e) {
         const box = tr.querySelector('input');
         if (e.target !== box) box.checked = !box.checked;
-        syncContinue();
+        syncSelection();
       });
     });
+
+    /* Select all. It drives every row box to its own state — ticking it takes
+       the whole fleet, unticking it clears the lot — and syncSelection() then
+       puts the count and Continue back in step. Absent when the fleet is
+       empty, which is why this is guarded. */
+    const all = document.getElementById('replace-all');
+    if (all) {
+      all.addEventListener('change', function () {
+        modal.querySelectorAll('tbody input[type="checkbox"]').forEach(function (box) {
+          box.checked = all.checked;
+        });
+        syncSelection();
+      });
+    }
 
     document.getElementById('replace-continue').addEventListener('click', function () {
       const chosen = selectedIds();
