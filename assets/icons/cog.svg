@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="cog">
+<path id="Icon" d="M8.55 4.18L8.73 2L11.27 2L11.45 4.18A6 6 0 0 1 13.09 4.86L14.76 3.45L16.55 5.24L15.14 6.91A6 6 0 0 1 15.82 8.55L18 8.73L18 11.27L15.82 11.45A6 6 0 0 1 15.14 13.09L16.55 14.76L14.76 16.55L13.09 15.14A6 6 0 0 1 11.45 15.82L11.27 18L8.73 18L8.55 15.82A6 6 0 0 1 6.91 15.14L5.24 16.55L3.45 14.76L4.86 13.09A6 6 0 0 1 4.18 11.45L2 11.27L2 8.73L4.18 8.55A6 6 0 0 1 4.86 6.91L3.45 5.24L5.24 3.45L6.91 4.86A6 6 0 0 1 8.55 4.18Z" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke="#667085"/>
+<path id="Icon_2" d="M12.5 10C12.5 11.3807 11.3807 12.5 10 12.5C8.61929 12.5 7.5 11.3807 7.5 10C7.5 8.61929 8.61929 7.5 10 7.5C11.3807 7.5 12.5 8.61929 12.5 10Z" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke="#667085"/>
+</g>
+</svg>

@@ -424,6 +424,126 @@
 .atlas .replaced__meta { color: var(--color-text-secondary); font-size: var(--type-body-small-size);
   line-height: var(--type-body-small-line-height); }
 
+/* ---------- Supply: what internal ops has switched off ----------
+
+   The merchant-facing side of the Device Admin page. A device that cannot
+   be ordered keeps its place in the catalogue, dimmed rather than removed,
+   and every screen that could act on it says why it will not.
+   ------------------------------------------------------------------------ */
+
+/* Dimmed, not disabled: the card is still a link, because the specs are worth
+   reading whether or not the device can be bought today. The badge and the
+   name stay at full strength so the state is legible — only the render and
+   the supporting detail recede. */
+.atlas .device-card--inactive .device-card__media,
+.atlas .device-card--inactive .device-card__price,
+.atlas .device-card--inactive .device-card__chips { opacity: 0.55; }
+
+.atlas .device-card--inactive:hover { border-color: var(--color-border-default); }
+
+/* The stock line under the device detail page's buy row. */
+.atlas .detail__stock { margin: var(--space-gap-related) 0 0; }
+
+/* Why one checkout line cannot be ordered, under its name. Error colour and
+   an icon, never colour alone — the same pairing the field helper uses. */
+.atlas .line__note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-gap-pair);
+  margin-top: var(--space-gap-pair);
+  font-size: var(--type-body-small-size);
+  line-height: var(--type-body-small-line-height);
+  color: var(--color-text-error);
+}
+.atlas .line__note .ms { color: var(--color-icon-error); }
+
+/* The same, inside the cart dialog, where it sits under the device name. */
+.atlas .cart-line__note {
+  display: block;
+  margin-top: var(--space-gap-pair);
+  font-size: var(--type-body-small-size);
+  font-weight: var(--type-body-default-weight);
+  line-height: var(--type-body-small-line-height);
+  color: var(--color-text-error);
+}
+
+/* ---------- Device Admin ----------
+
+   The internal ops page at device-admin.html: one .otable row per device,
+   edited in place. The table is the orders table with two differences — a
+   numeric column alignment and a row that can hold controls — so it builds on
+   .otable rather than starting again.
+   ------------------------------------------------------------------------ */
+
+/* The only page head with a line under its title, so the two are stacked and
+   left-aligned instead of the title sitting beside an action. */
+.atlas .page__head--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-gap-related);
+}
+
+/* Figures line up under each other and against the header. Tabular numerals
+   stop a stock change from shifting the column's width. */
+.atlas .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* .otable's own `th` rule is more specific than .num, so the header has to be
+   told again or it sits left of the column it labels. */
+.atlas .otable th.num { text-align: right; }
+
+.atlas .otable--admin .admin__name { font-weight: var(--type-body-bold-weight); }
+
+/* The actions cell stays a table cell — `display: flex` on a `td` takes it
+   out of the table's layout and leaves an anonymous cell beside it — so the
+   buttons are laid out as inline boxes instead. */
+.atlas .otable--admin .admin__actions { text-align: right; white-space: nowrap; }
+.atlas .otable--admin .admin__actions .btn + .btn { margin-left: var(--space-gap-related); }
+
+/* A row grows while it holds controls, so the cells stop being one line high
+   and the error helper has somewhere to sit under the stock box. */
+.atlas .otable--admin tr.is-editing td {
+  height: auto;
+  padding-top: var(--space-padding-item);
+  padding-bottom: var(--space-padding-item);
+  background: var(--color-background-brand-subtle);
+  vertical-align: top;
+}
+
+/* Hover is for picking a row out, and the row being edited is already marked;
+   leaving both on would tint it twice. */
+.atlas .otable--admin tbody tr.is-editing:hover td { background: var(--color-background-brand-subtle); }
+
+/* The field inside a table cell: the medium control height rather than the
+   large one the forms use, and sized to its content instead of the cell. */
+.atlas .input--inline {
+  width: 180px;
+  height: var(--size-control-medium);
+  background: var(--color-background-surface-raised-1);
+}
+
+.atlas .input--stock { width: 110px; }
+
+/* The stock box sits under the figures it replaces, at the right of its
+   column, rather than at the left of a cell whose contents are right-aligned
+   on every other row. */
+.atlas .otable--admin tr.is-editing .input--stock { margin-left: auto; }
+
+.atlas .otable-scroll { overflow-x: auto; }
+
+/* The spinners would crowd a 110px box; the arrow keys still step the value. */
+.atlas .input--stock input::-webkit-outer-spin-button,
+.atlas .input--stock input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.atlas .input--stock input { -moz-appearance: textfield; }
+
+/* The message sits under the box it belongs to, at the same right edge. */
+.atlas .otable--admin .field__helper {
+  justify-content: flex-end;
+  margin-top: var(--space-gap-pair);
+  margin-left: auto;
+  max-width: 180px;
+  text-align: left;
+  white-space: normal;
+}
+
 @media (max-width: 1100px) {
   .atlas .grid, .atlas .detail, .atlas .checkout, .atlas .form-grid { grid-template-columns: minmax(0, 1fr); }
   .atlas .checkout__left-inner { max-width: none; margin-left: 0; }

@@ -72,16 +72,9 @@ document.getElementById('main').innerHTML =
         '<h2 class="t-page-title">' + esc(device.name) + '</h2>' +
         '<p class="detail__price" style="margin:var(--space-gap-related) 0 0">' + esc(money(device.price)) + '</p>' +
       '</div>' +
-      '<div class="detail__buy">' +
-        '<span class="qty">' +
-          '<button class="qty__btn" type="button" id="dec" aria-label="Decrease quantity"><span class="ms" aria-hidden="true">remove</span></button>' +
-          '<input class="qty__value" id="qty" type="number" min="1" max="99" value="1" aria-label="Quantity">' +
-          '<button class="qty__btn" type="button" id="inc" aria-label="Increase quantity"><span class="ms" aria-hidden="true">add</span></button>' +
-        '</span>' +
-        '<button class="btn btn--primary btn--large" type="button" id="add">' +
-          '<span class="ms" aria-hidden="true">add_shopping_cart</span>Add to cart' +
-        '</button>' +
-      '</div>' +
+      /* Filled by renderBuy(), which depends on what internal ops has set
+         for this device and on what is already in the cart. */
+      '<div id="buy"></div>' +
       '<p class="t-body-large t-secondary" style="margin:0">' + esc(device.intro) + '</p>' +
       '<p style="margin:0">Use cases: ' + esc(device.useCases) + '</p>' +
       '<div class="rows">' +
@@ -103,31 +96,106 @@ document.getElementById('main').innerHTML =
 
 document.getElementById('cart').innerHTML = cartButtonHtml();
 
-const qtyInput = document.getElementById('qty');
+/* ---------- Add to cart ----------
 
-function clampQty() {
-  let n = Math.floor(Number(qtyInput.value) || 1);
-  n = Math.max(1, Math.min(99, n));
-  qtyInput.value = n;
-  document.getElementById('dec').disabled = n <= 1;
-  document.getElementById('inc').disabled = n >= 99;
-  return n;
+   What this device's supply allows, as set by internal ops on the Admin
+   Settings page: a withdrawn device and one with no stock are both refused,
+   with the reason said rather than left to a dead button, and a device that
+   can be ordered is capped at what is left once what is already in the cart
+   is counted. The block is re-rendered after every add, because adding
+   changes the headroom. */
+
+const buy = document.getElementById('buy');
+
+function blockedBlock(title, text) {
+  return '<div class="callout callout--warning" style="margin-bottom:var(--space-gap-group)">' +
+    '<span class="ms" aria-hidden="true">inventory_2</span>' +
+    '<span class="callout__body">' +
+      '<span class="callout__title">' + esc(title) + '</span>' +
+      '<span class="callout__text">' + esc(text) + '</span>' +
+    '</span>' +
+  '</div>' +
+  '<div class="detail__buy">' +
+    '<button class="btn btn--primary btn--large" type="button" disabled>' +
+      '<span class="ms" aria-hidden="true">add_shopping_cart</span>Add to cart' +
+    '</button>' +
+  '</div>';
 }
 
-document.getElementById('dec').addEventListener('click', function () { qtyInput.value = clampQty() - 1; clampQty(); });
-document.getElementById('inc').addEventListener('click', function () { qtyInput.value = clampQty() + 1; clampQty(); });
-qtyInput.addEventListener('input', clampQty);
+function renderBuy() {
+  const supply = deviceSupply(device.id);
+  const inCart = state.cart[device.id] || 0;
+  const headroom = Math.max(0, maxOrderable(device.id) - inCart);
 
-/* Adding to the cart keeps you on the page — the cart button in the head is
-   re-rendered so the count moves, and the toast confirms it. Getting to the
-   checkout is the cart button's job, as it is on the catalogue. */
-document.getElementById('add').addEventListener('click', function () {
-  addToCart(device.id, clampQty());
-  document.getElementById('cart').innerHTML = cartButtonHtml();
-  showFlowToast('Device(s) have been added to your cart');
-});
+  if (!supply.available) {
+    buy.innerHTML = blockedBlock('Not available to order',
+      'This device is not currently offered. Contact your account team if you need it.');
+    return;
+  }
 
-clampQty();
+  if (supply.stock === 0) {
+    buy.innerHTML = blockedBlock('Out of stock',
+      'None are in stock right now. Try again later or contact your account team.');
+    return;
+  }
+
+  if (headroom === 0) {
+    buy.innerHTML = blockedBlock('All stock is already in your cart',
+      'Your cart holds all ' + supply.stock + ' in stock. Reduce the quantity at checkout to free some up.');
+    return;
+  }
+
+  buy.innerHTML =
+    '<div class="detail__buy">' +
+      '<span class="qty">' +
+        '<button class="qty__btn" type="button" id="dec" aria-label="Decrease quantity"><span class="ms" aria-hidden="true">remove</span></button>' +
+        '<input class="qty__value" id="qty" type="number" min="1" max="' + headroom + '" value="1" aria-label="Quantity">' +
+        '<button class="qty__btn" type="button" id="inc" aria-label="Increase quantity"><span class="ms" aria-hidden="true">add</span></button>' +
+      '</span>' +
+      '<button class="btn btn--primary btn--large" type="button" id="add">' +
+        '<span class="ms" aria-hidden="true">add_shopping_cart</span>Add to cart' +
+      '</button>' +
+    '</div>' +
+    '<p class="t-caption t-subtle detail__stock">' +
+      esc(supply.stock + ' in stock') +
+      (inCart ? esc(' · ' + inCart + ' already in your cart') : '') +
+    '</p>';
+
+  wireBuy(headroom);
+}
+
+function wireBuy(headroom) {
+  const qtyInput = document.getElementById('qty');
+
+  function clampQty() {
+    let n = Math.floor(Number(qtyInput.value) || 1);
+    /* The ceiling is what is left in stock, not the flow's old flat 99. */
+    n = Math.max(1, Math.min(headroom, n));
+    qtyInput.value = n;
+    document.getElementById('dec').disabled = n <= 1;
+    document.getElementById('inc').disabled = n >= headroom;
+    return n;
+  }
+
+  document.getElementById('dec').addEventListener('click', function () { qtyInput.value = clampQty() - 1; clampQty(); });
+  document.getElementById('inc').addEventListener('click', function () { qtyInput.value = clampQty() + 1; clampQty(); });
+  qtyInput.addEventListener('input', clampQty);
+
+  /* Adding to the cart keeps you on the page — the cart button in the head is
+     re-rendered so the count moves, and the toast confirms it. Getting to the
+     checkout is the cart button's job, as it is on the catalogue. */
+  document.getElementById('add').addEventListener('click', function () {
+    addToCart(device.id, clampQty());
+    document.getElementById('cart').innerHTML = cartButtonHtml();
+    showFlowToast('Device(s) have been added to your cart');
+    /* The headroom has just shrunk, so the whole block is rebuilt. */
+    renderBuy();
+  });
+
+  clampQty();
+}
+
+renderBuy();
 </script>
 </body>
 </html>

@@ -127,14 +127,16 @@
 <div class="atlas" id="atlas-layer"></div>
 
 <script src="js/shell.js"></script>
-<script>renderShell('device-list').append(document.getElementById('page-template').content);</script>
 <!-- The ordering flow's state module, loaded here so the prototype settings
      bar can read and write the same settings it drives on the flow pages.
      js/app.js is scoped so the two cannot collide. It comes BEFORE the table's
      own scripts because both fleetRows() in js/data.js and the control in
-     js/replace-devices.js ask isPhase2(), which is defined here. -->
+     js/replace-devices.js ask isPhase2(), which is defined here — and now
+     before renderShell() too, which asks isOps() to decide whether the nav
+     carries Device Admin. Every other page already had this order. -->
 <script src="js/devices-catalogue.js"></script>
 <script src="js/order.js"></script>
+<script>renderShell('device-list').append(document.getElementById('page-template').content);</script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script src="js/replace-devices.js"></script>

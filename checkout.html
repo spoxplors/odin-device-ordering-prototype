@@ -314,19 +314,50 @@ function replacedBlock() {
     replacedListHtml(list);
 }
 
+/* ---------- Supply ----------
+
+   A cart can go stale: internal ops can withdraw a device or cut its stock on
+   the Device Admin page while it is sitting in someone's cart, and the cart
+   survives in localStorage across sessions. cartIssues() in js/order.js is
+   the check; this is what the checkout does about it — say which line is
+   wrong, offer the cart dialog as the way to fix it, and refuse submit until
+   it is. */
+function supplyCallout(issues) {
+  if (!issues.length) return '';
+
+  return '<div class="callout callout--error">' +
+    '<span class="ms" aria-hidden="true">error</span>' +
+    '<span class="callout__body">' +
+      '<span class="callout__title">' +
+        (issues.length === 1 ? 'A device in your cart is unavailable'
+                             : issues.length + ' devices in your cart are unavailable') + '</span>' +
+      '<span class="callout__text">' +
+        issues.map(function (i) { return esc(issueText(i)); }).join('<br>') +
+      '</span>' +
+      '<span class="callout__actions">' +
+        '<button class="btn btn--secondary" type="button" id="fix-order">Edit order</button>' +
+      '</span>' +
+    '</span>' +
+  '</div>';
+}
+
 function renderCheckout() {
   const t = totals();
+  const issues = cartIssues();
 
   const lineup = t.lines.map(function (l) {
     return '<img src="' + esc(l.device.image) + '" alt="">';
   }).join('');
 
   const lines = t.lines.map(function (l) {
+    const issue = issues.filter(function (i) { return i.device.id === l.device.id; })[0];
     return '<div class="line">' +
       '<span class="line__qty">' + l.qty + ' ×</span>' +
       '<span class="line__body">' +
         '<span class="line__name">' + esc(l.device.name) + '</span><br>' +
         '<span class="t-body-small t-secondary">' + esc(money(l.device.price)) + ' each</span>' +
+        (issue ? '<br><span class="line__note"><span class="ms" aria-hidden="true">error</span>' +
+                 esc(issueText(issue)) + '</span>' : '') +
       '</span>' +
       '<span class="line__total">' + esc(money(l.lineTotal)) + '</span>' +
     '</div>';
@@ -358,6 +389,7 @@ function renderCheckout() {
       '</div></div>' +
 
       '<div class="checkout__right">' +
+        supplyCallout(issues) +
         headerCallout(t) +
 
         orderingForBlock() +
@@ -457,10 +489,17 @@ function wireCheckout() {
     renderCheckout();
   });
 
+  /* The callout's own way into the cart dialog, where the bad line is fixed. */
+  const fixOrder = byId('fix-order');
+  if (fixOrder) fixOrder.addEventListener('click', openCartModal);
+
   const submit = byId('submit');
-  submit.disabled = merchantMissing();
+  /* Nothing may be ordered that the current supply will not honour, so the
+     stale-cart check gates submit alongside the merchant choice. */
+  const blocked = cartIssues().length > 0;
+  submit.disabled = merchantMissing() || blocked;
   submit.addEventListener('click', function () {
-    if (merchantMissing()) { renderCheckout(); return; }
+    if (merchantMissing() || cartIssues().length) { renderCheckout(); return; }
 
     /* Read once, check, discard. The values are never assigned anywhere that
        outlives this function. */
@@ -507,15 +546,23 @@ function cartModalBody() {
 
   return lines.map(function (l) {
     const name = esc(l.device.name);
+    /* The stepper stops where the stock does, and a line that is already past
+       it — ops cut the stock after it went in — says so under the name. The
+       line is not corrected for the merchant: what to drop is their call,
+       and setQty() will not let them go back up past the ceiling. */
+    const ceiling = maxOrderable(l.device.id);
+    const issue = cartIssues().filter(function (i) { return i.device.id === l.device.id; })[0];
     return '<div class="cart-line" data-id="' + esc(l.device.id) + '">' +
       '<span class="cart-line__media"><img src="' + esc(l.device.image) + '" alt=""></span>' +
-      '<span class="cart-line__name">' + name + '</span>' +
+      '<span class="cart-line__name">' + name +
+        (issue ? '<span class="cart-line__note">' + esc(issueText(issue)) + '</span>' : '') +
+      '</span>' +
       '<span class="cart-line__unit">' + esc(money(l.device.price)) + '</span>' +
       '<span class="qty">' +
         '<button class="qty__btn" type="button" data-step="-1"' + (l.qty <= 1 ? ' disabled' : '') +
           ' aria-label="Decrease quantity of ' + name + '"><span class="ms" aria-hidden="true">remove</span></button>' +
-        '<input class="qty__value" type="number" min="1" max="99" value="' + l.qty + '" aria-label="Quantity of ' + name + '">' +
-        '<button class="qty__btn" type="button" data-step="1"' + (l.qty >= 99 ? ' disabled' : '') +
+        '<input class="qty__value" type="number" min="1" max="' + Math.max(1, ceiling) + '" value="' + l.qty + '" aria-label="Quantity of ' + name + '">' +
+        '<button class="qty__btn" type="button" data-step="1"' + (l.qty >= ceiling ? ' disabled' : '') +
           ' aria-label="Increase quantity of ' + name + '"><span class="ms" aria-hidden="true">add</span></button>' +
       '</span>' +
       '<button class="cart-line__remove" type="button" data-remove aria-label="Remove ' + name + ' from the cart">' +

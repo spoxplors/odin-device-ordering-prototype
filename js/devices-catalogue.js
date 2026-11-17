@@ -106,6 +106,22 @@ const UNIT_PRICES = {
   'lane-3600': 400
 };
 
+/* Opening stock and availability, as the Device Admin page shows them
+   before anyone edits anything. INVENTED, like shipping and tax: no inventory
+   system backs this prototype, and these numbers stand in for one.
+
+   An internal ops user's edits do not come back here — they live in
+   `state.deviceSupply` in js/order.js and override these per device, so
+   *Reset prototype* puts the catalogue back to the figures below. Read
+   through deviceSupply(), never directly, or an edited device will show its
+   opening values. */
+const DEVICE_SUPPLY_DEFAULTS = {
+  'victa-portable': { available: true, stock: 48 },
+  'victa-mobile': { available: true, stock: 32 },
+  'link-2500-le': { available: true, stock: 25 },
+  'lane-3600': { available: true, stock: 6 }
+};
+
 /* Every Phase 1 order is 100% discounted while the ordering flow is in beta,
    so nothing is ever charged. Phase 2 drops the discount and charges the real
    total, which is why this is applied per phase rather than globally. */

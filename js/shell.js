@@ -64,7 +64,7 @@ function renderShell(activeKey) {
               '<img src="assets/icons/chevrons-left.svg" alt="" width="12" height="12">' +
             '</button>' +
           '</div>' +
-          NAV_GROUPS.map(function (group) { return navGroup(group, activeKey); }).join(
+          navGroupsForMode().map(function (group) { return navGroup(group, activeKey); }).join(
             '<img class="nav-divider" src="assets/icons/nav-divider.svg" alt="">') +
         '</div>' +
       '</nav>' +
@@ -147,9 +147,35 @@ const NAV_GROUPS = [
   ] },
   { title: 'Devices', items: [
     { key: 'device-list', label: 'Device list', icon: 'payment-device.svg', href: 'devices.html' },
-    { key: 'orders', label: 'Orders', icon: 'payment-device.svg', href: 'orders.html' }
+    /* Orders is a document with a cart, not the device the list page uses —
+       the two sat on the same icon until the user asked for this one. */
+    { key: 'orders', label: 'Orders', icon: 'order-cart.svg', href: 'orders.html' },
+    /* Internal ops only — see navGroupsForMode() below. It sits inside the
+       Devices group rather than in one of its own, because it is device
+       administration and belongs with the two device items. */
+    { key: 'device-admin', label: 'Device Admin', icon: 'cog.svg',
+      href: 'device-admin.html', opsOnly: true }
   ] }
 ];
+
+/* The nav an ordinary merchant sees is the nav above minus anything marked
+   `opsOnly`: Device Admin belongs to internal operations, in both phases. A
+   group left with no items would still draw its title and a divider, so it is
+   dropped too — nothing does that today, but the filter is where it belongs.
+
+   `state` comes from js/order.js, which every page of the prototype loads
+   BEFORE it calls renderShell() — devices.html was reordered for this. The
+   guard covers the case where that is not true rather than throwing: a page
+   that has not loaded the state module gets the merchant's nav. */
+function navGroupsForMode() {
+  const ops = typeof isOps === 'function' && isOps();
+
+  return NAV_GROUPS.map(function (group) {
+    return Object.assign({}, group, {
+      items: group.items.filter(function (item) { return ops || !item.opsOnly; })
+    });
+  }).filter(function (group) { return group.items.length > 0; });
+}
 
 /* Reversals has no counterpart in the Figma frame; drawn to match the
    Untitled UI stroke set the rest of the sidebar uses. */

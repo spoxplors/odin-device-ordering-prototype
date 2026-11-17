@@ -44,6 +44,13 @@ const DEFAULT_STATE = {
   /* null = use the business's address on file for the current region. */
   address: null,
   contact: { recipient: '', email: '', phone: '' },
+  /* Per-device availability and stock as internal ops has edited them, keyed
+     by device id: { 'victa-portable': { available: false, stock: 12 } }.
+     Only devices that have been edited appear here — everything else falls
+     back to DEVICE_SUPPLY_DEFAULTS in js/devices-catalogue.js, which is what
+     deviceSupply() below is for. It spans both regions, because the admin
+     settings page lists every device on offer rather than one region's. */
+  deviceSupply: {},
   /* The devices this order replaces, chosen in the Replace existing device
      dialog on the Devices page. Each entry is a SNAPSHOT — id, device name and
      model — not a reference: js/data.js, which holds the fleet, is loaded on
@@ -117,11 +124,108 @@ function setRegion(code) {
   state.replacing = [];
   state.address = null;
   state.orders = [];
+  /* `state.deviceSupply` deliberately survives this: it is catalogue
+     configuration covering BOTH regions, set by internal ops rather than by
+     the person ordering, and a US device's stock is none of a switch to
+     Canada's business. Only *Reset prototype* clears it. */
   commit();
 }
 
 /* Phase 1 has no government branch, so the merchant type only bites in Phase 2. */
 function isGovernment() { return isPhase2() && state.merchantType === 'government'; }
+
+/* ---------- Who is ordering ---------- */
+
+/* 'ops' is internal operations ordering on a merchant's behalf. It is set in
+   the prototype bar and decides two things: the merchant has to be chosen
+   deliberately before submit, and the Device Admin nav item and page are
+   theirs alone — see js/shell.js and device-admin.html. Both phases. */
+function isOps() { return state.mode === 'ops'; }
+
+/* ---------- Device supply: availability and stock ----------
+
+   What the Device Admin page reads and writes. The defaults live with the
+   catalogue; the edits live in state, so nothing here ever mutates DEVICES.
+   ------------------------------------------------------------------------ */
+
+/* Always a fresh object, so a caller cannot write through it into state and
+   skip commit(). An unknown id answers with an available device at no stock
+   rather than throwing: the page renders from DEVICES, so it cannot ask for
+   one that does not exist, but an id stored before a device was renamed can
+   still be read back out of localStorage. */
+function deviceSupply(deviceId) {
+  const base = DEVICE_SUPPLY_DEFAULTS[deviceId] || { available: true, stock: 0 };
+  const edited = (state.deviceSupply || {})[deviceId] || {};
+  return {
+    available: typeof edited.available === 'boolean' ? edited.available : base.available,
+    stock: typeof edited.stock === 'number' ? edited.stock : base.stock
+  };
+}
+
+/* Both values are written together, because the admin page saves a row at a
+   time. Stock is clamped and squared off to a whole number here rather than
+   in the page, so no caller can land a negative or a fraction in state. */
+function setDeviceSupply(deviceId, next) {
+  if (!state.deviceSupply) state.deviceSupply = {};
+  state.deviceSupply[deviceId] = {
+    available: !!next.available,
+    stock: Math.max(0, Math.min(9999, Math.floor(Number(next.stock) || 0)))
+  };
+  commit();
+}
+
+/* What the ordering flow asks, rather than the two raw values: a device can
+   be ordered when ops has it switched on AND there is stock to take from. A
+   device switched on with nothing in stock reads as out of stock, not as
+   withdrawn — the catalogue says so in its own words. */
+function isOrderable(deviceId) {
+  const supply = deviceSupply(deviceId);
+  return supply.available && supply.stock > 0;
+}
+
+function stockFor(deviceId) { return deviceSupply(deviceId).stock; }
+
+/* The most that may be in the cart for one device: stock first, the flow's
+   own ceiling of 99 second. An unavailable device is 0, which is what makes
+   setQty() below drop it. */
+function maxOrderable(deviceId) {
+  const supply = deviceSupply(deviceId);
+  return supply.available ? Math.min(99, supply.stock) : 0;
+}
+
+/* Anything in the cart the current supply will not honour. Carts outlive the
+   admin page — ops can withdraw a device or cut its stock while it is sitting
+   in someone's cart — so the checkout checks rather than trusting that
+   setQty() caught it on the way in. Empty means the cart can be submitted. */
+function cartIssues() {
+  return cartLines().map(function (l) {
+    const supply = deviceSupply(l.device.id);
+    if (!supply.available) return { device: l.device, qty: l.qty, stock: supply.stock, reason: 'unavailable' };
+    if (supply.stock === 0) return { device: l.device, qty: l.qty, stock: 0, reason: 'out-of-stock' };
+    if (l.qty > supply.stock) return { device: l.device, qty: l.qty, stock: supply.stock, reason: 'short' };
+    return null;
+  }).filter(Boolean);
+}
+
+/* What one line's problem reads as, in one place so the checkout callout and
+   the line note cannot drift apart. */
+function issueText(issue) {
+  if (issue.reason === 'unavailable') return issue.device.name + ' is no longer available to order.';
+  if (issue.reason === 'out-of-stock') return issue.device.name + ' is out of stock.';
+  return 'Only ' + issue.stock + ' of ' + issue.device.name +
+    (issue.stock === 1 ? ' is' : ' are') + ' in stock — your order is for ' + issue.qty + '.';
+}
+
+/* Placing an order takes its devices out of stock. Availability is left
+   alone: a device selling out is not a device ops has withdrawn, and the
+   catalogue tells those two apart. Orders placed before this existed took
+   nothing, and *Reset prototype* puts every figure back. */
+function takeStockForOrder(lines) {
+  lines.forEach(function (l) {
+    const supply = deviceSupply(l.id);
+    setDeviceSupply(l.id, { available: supply.available, stock: Math.max(0, supply.stock - l.qty) });
+  });
+}
 
 /* ---------- Replacing existing devices ----------
    Phase 2 only, like the dropdown that sets it: Phase 1's Devices table has no
@@ -219,8 +323,13 @@ function cartCount() {
   return devicesForRegion(state.region).reduce(function (n, d) { return n + (state.cart[d.id] || 0); }, 0);
 }
 
+/* The one place a cart quantity is written, so the stock ceiling is enforced
+   here rather than in each of the three controls that call it. A device ops
+   has withdrawn has a ceiling of 0, so setting any quantity on it removes the
+   line instead of adding one. */
 function setQty(deviceId, qty) {
-  const n = Math.max(0, Math.min(99, Math.floor(Number(qty) || 0)));
+  const ceiling = maxOrderable(deviceId);
+  const n = Math.max(0, Math.min(ceiling, Math.floor(Number(qty) || 0)));
   if (n === 0) delete state.cart[deviceId];
   else state.cart[deviceId] = n;
   commit();
@@ -328,6 +437,7 @@ function submitOrder() {
     status: method === 'invoice' ? 'Awaiting purchase order' : 'In transit'
   };
   state.orders.unshift(order);
+  takeStockForOrder(order.lines);
   clearCart();
   commit();
   return order;
