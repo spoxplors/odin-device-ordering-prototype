@@ -301,6 +301,19 @@ function submitLabel() {
 
 /* ---------- Checkout ---------- */
 
+/* What this order replaces, under the device lines. Empty unless the order
+   came in through Replace existing device on the Devices page, which is Phase
+   2 only — replacingDevices() in js/order.js enforces that, not this. */
+function replacedBlock() {
+  const list = replacingDevices();
+  if (!list.length) return '';
+
+  return '<hr class="divider" style="margin:var(--space-gap-group) 0">' +
+    '<p class="t-label t-secondary" style="margin:0 0 var(--space-gap-related);text-transform:uppercase">' +
+      'Devices being replaced</p>' +
+    replacedListHtml(list);
+}
+
 function renderCheckout() {
   const t = totals();
 
@@ -339,6 +352,7 @@ function renderCheckout() {
         '</div>' +
         '<div class="lineup">' + lineup + '</div>' +
         lines +
+        replacedBlock() +
         '<hr class="divider" style="margin:var(--space-gap-group) 0">' +
         summary +
       '</div></div>' +
@@ -700,6 +714,15 @@ function renderConfirmation(order) {
             '<div class="row"><span class="row__key">Devices</span><span class="row__val">' +
               order.lines.map(function (l) { return esc(l.qty + ' × ' + l.name); }).join('<br>') +
             '</span></div>' +
+            /* Read off the order, not the live state: the state's list is
+               cleared with the cart the moment the order is placed. */
+            (order.replacing && order.replacing.length
+              ? '<div class="row"><span class="row__key">Replacing</span><span class="row__val">' +
+                  order.replacing.map(function (d) {
+                    return esc(d.deviceName + ' · ' + d.model);
+                  }).join('<br>') +
+                '</span></div>'
+              : '') +
             '<div class="row"><span class="row__key">Shipping to</span><span class="row__val">' +
               addressLines(order.address).map(esc).join('<br>') +
             '</span></div>' +

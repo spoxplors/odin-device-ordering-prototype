@@ -1,6 +1,6 @@
 # Handover — Odin device ordering POC
 
-Last updated: 13 November 2026
+Last updated: 17 November 2026
 
 Picking this up fresh: read this file top to bottom first. *Decisions already
 made* and *Gotchas worth knowing* are the two sections that will save you
@@ -12,8 +12,8 @@ covers the same ground in more detail for the Devices page and the flow.
 Four things exist and work:
 
 1. **The Odin Devices list page** (`devices.html`) — a static replica of the live
-   portal page, styled in Odin green. Its table is deliberately empty; see
-   *Decisions*.
+   portal page, styled in Odin green. Its table is empty in Phase 1 and holds
+   one existing device in Phase 2, both on purpose; see *Decisions*.
 2. **Phases 1 and 2 of the device ordering flow** — the same five screens on
    **Atlas** tokens in Xplor Pay purple, entered from the *Order devices* button
    on the Devices page. Which phase is live is a setting, not a separate set of
@@ -52,6 +52,18 @@ has asked for it; it would be real work.
 
 Most recent round of changes, in order:
 
+- **Order devices is a dropdown in Phase 2, with a replace path behind it.**
+  *Order new devices* is the flow as it was; *Replace existing device* opens a
+  dialog to pick which devices this order replaces, and that list is then
+  carried through the checkout, the confirmation and the order summary. See
+  the bullet in *Decisions*.
+- **The Devices table has one existing device, in Phase 2 only.** An Ingenico
+  Lane 3600 at Clubessential, ordered 10 March 2025 and Activated. It is
+  hand-written in `js/data.js` and carries `phase2Only`, so Phase 1 still opens
+  on *No devices yet.* See the bullet in *Decisions*.
+- **Device images no longer overflow their box in Safari.** The image boxes
+  size their image by the flex line instead of a percentage max-height. See
+  the bullet in *Decisions* and the Safari entry in *Gotchas*.
 - **The starter page is now the opportunity statement.** The three phase
   cards and their three *Open Phase N* buttons are gone; in their place are
   the user's own copy — problem context, impact, desired outcome, the plan by
@@ -160,7 +172,8 @@ No build step, no dependencies.
 | | |
 |---|---|
 | `index.html` | Starter page — the opportunity statement and the one way in. `css/prototype-start.css` |
-| `devices.html` | Devices list (Odin green). `css/styles.css`, `js/app.js`, `js/data.js`, plus the ordering state module for the prototype bar |
+| `devices.html` | Devices list (Odin green). `css/styles.css`, `js/app.js`, `js/data.js`, plus the ordering state module for the prototype bar and, in Phase 2, the Atlas stylesheets for the Order devices control |
+| `js/replace-devices.js` | The Order devices control on `devices.html` and the Replace existing device dialog behind it |
 | `js/shell.js` | The Odin app bar and sidebar, shared by all six pages; also the sidebar's collapse toggle |
 | `order.html` | Catalogue — device cards. No filters, no *Deliver to* |
 | `device.html?id=…` | Device detail — specs, accessories, quantity, Add to cart |
@@ -196,8 +209,11 @@ is defined once, in `js/shell.js`.
 
 The flow pages load both design systems, so scoping is now load-bearing: every
 rule in `css/atlas-components.css` and `css/order.css` is prefixed with
-`.atlas`, and the Odin shell lives outside that scope. `devices.html` does not
-load the Atlas stylesheets at all.
+`.atlas`, and the Odin shell lives outside that scope. **`devices.html` loads
+them too**, as of 17 Nov, for the Order devices dropdown and the Replace
+existing device dialog — it used to load `css/styles.css` alone. The Atlas
+scope there is two elements and nothing else: `#order-action` in the page head
+and `#atlas-layer` at the end of the body, where the dialog is mounted.
 
 **Scoping alone is not enough.** Both systems publish `.card` and `.badge`, and
 a property that Atlas never declares still falls through to Odin's rule — which
@@ -511,17 +527,37 @@ anything already crawled may persist in caches for a while.
   `.atlas .controls` and `.atlas .filters` in `css/order.css` and `.atlas .chip`
   in `css/atlas-components.css` are dead but kept, marked as such, so the row
   can go back as it was.
-- **The Devices table is empty on purpose, in every phase.** `DEVICE_ROWS` in
-  `js/data.js` is now `buildDevices(0)` rather than `buildDevices(137)`: the
-  user asked for the previous devices to be gone before any are ordered. The
-  generator is untouched, so putting a count back restores them, and nothing
-  else broke — the filter panel is built from `STATUSES`, `MODELS` and
-  `DEVICE_BUSINESSES`, not from the rows, so it still offers 5 statuses, 10
-  models and 7 businesses against an empty table. Pagination reads *Viewing
-  0 - 0* with both buttons disabled, and an export writes a header-only CSV.
-  The request named `devices.html?phase=1`, but the table has never known
-  anything about phases and making it phase-dependent would be strange, so it
-  is empty in both.
+- **The Devices table generates no rows.** `DEVICE_ROWS` in `js/data.js` is
+  `buildDevices(0)` rather than `buildDevices(137)`: the user asked for the
+  previous devices to be gone before any are ordered. The generator is
+  untouched, so putting a count back restores them, and nothing else broke —
+  the filter panel is built from `STATUSES`, `MODELS` and `DEVICE_BUSINESSES`,
+  not from the rows, so it still offers 5 statuses, 10 models and 7 businesses
+  against an empty table.
+- **The table does know about phases, as of 17 Nov.** It did not before, and
+  an earlier round of this file said making it phase-dependent would be
+  strange; the user then asked for an existing device in Phase 2, which
+  settles it. `EXISTING_DEVICES` in `js/data.js` holds rows written by hand
+  rather than generated, and a row marked `phase2Only` is filtered out in
+  Phase 1 by `fleetRows()` in `js/app.js`. Phase 1 is the beta, where the
+  business is ordering its first devices onto an empty table, so it still
+  opens on *Viewing 0 - 0*, *No devices yet.* and a header-only CSV export.
+  Three things follow from this and are easy to get wrong:
+  - **`devices.html` loads `js/order.js` before `js/data.js` and `js/app.js`.**
+    It used to load it last. `js/app.js` renders as it loads and now asks
+    `isPhase2()`, which is the ordering module's. Putting the table's scripts
+    back first makes the row vanish from Phase 2 with no error.
+  - **The empty-state message reads `fleetRows()`, not `DEVICE_ROWS`**, or
+    Phase 1 would blame the filters for a table the phase emptied.
+  - **The one row is a story, not fleet texture.** Clubessential's *Front Desk
+    1*, Activated. The ordered date is the user's; the time of day, the
+    activation date four days later, the id, the device name and the merchant
+    are invented, like everything else in `js/data.js`. The dates are built in
+    **local** time so the table reads 10 March 2025 wherever it is opened — a
+    `Date.UTC` would render as the 9th west of Greenwich.
+  - This Lane 3600 is the table's own legacy model from `MODELS`, with its own
+    photo; it is not the Canadian catalogue device of the same name, and
+    nothing ties the row to the region setting.
   **Ordering does not fill it back in.** Submitted orders live in
   `state.orders` under `odin.deviceOrdering.v1`; this table renders
   `DEVICE_ROWS` from `js/data.js`, and `js/app.js` is wrapped in an IIFE whose
@@ -588,6 +624,39 @@ anything already crawled may persist in caches for a while.
   fitting resolves no percentage at all. `scale-down` rather than `contain`
   keeps the old behaviour for an image smaller than its box. **Do not put
   `max-height: 100%` back on any image in a fixed-height box here.**
+- **Order devices is a dropdown in Phase 2 only, and it is Atlas.** Phase 1
+  keeps the plain purple link straight to `order.html` — there are no existing
+  devices to replace there, so a replace option would open an empty dialog.
+  Phase 2 renders a two-item menu: *Order new devices*, which is the flow
+  unchanged, and *Replace existing device*, which opens a dialog listing
+  `fleetRows()` with a checkbox per row. *Continue* is disabled until at least
+  one row is ticked, records the picks and goes to `order.html`; the flow from
+  there is untouched. `js/replace-devices.js` owns all of it.
+  - **Both are Atlas on an Odin page**, which the user chose when asked: they
+    belong to the ordering flow rather than to the portal page they sit on.
+    That is why `devices.html` now loads `css/atlas.css`,
+    `css/atlas-components.css` and `css/order.css`, and why the Atlas scope
+    there is exactly two elements — see *What is where*.
+  - **Atlas publishes no Menu**, though it does publish `--component-menu-*`
+    tokens, so `.menu` is composed from them in `css/atlas-components.css`
+    beside the modal and the stepper. Atlas publishes no checkbox either; the
+    picker uses the native control tinted with `accent-color`, which is
+    honest about being one control in one dialog rather than a component.
+  - **`state.replacing` holds snapshots, not references** — id, device name
+    and model. `js/data.js` is loaded on `devices.html` alone, so the checkout
+    and the order summary have no way to look a device up again. The same
+    snapshot is copied onto the order in `submitOrder()`, so a summary read
+    months later still shows what that order replaced.
+  - **It is cleared with the cart**, by `clearCart()`, and by a region switch:
+    one trip through the dialog sets up one order, and the next order starts
+    from the Devices page again. `replacingDevices()` also returns nothing in
+    Phase 1, so a list left over from a Phase 2 session cannot surface after a
+    switch down.
+  - **The number of devices replaced is not tied to the quantity ordered.**
+    Put to the user, who chose to leave them free: nothing warns and nothing
+    blocks submit if two devices are replaced by an order for five. The three
+    screens that show the list render it through one helper,
+    `replacedListHtml()` in `js/order.js`, so they cannot drift apart.
 
 ## Card data — read before touching the payment section
 
@@ -684,7 +753,14 @@ open question in flow.md.
     must still render. If it ever comes back, the questions it left are
     unchanged: what happens to a merchant with no payout due, and whether it
     survives into Phase 3. flow.md still lists it.
-11. flow.md lists **six open questions** that are still open — notably where
+11. **Replacing a device changes nothing about that device.** The order
+    records what it replaces and three screens show it, but the replaced
+    device stays *Activated* in the Devices table, and `orders.html` gives no
+    sign that an order was a replacement — only the summary behind a row
+    does. Both follow from the same gap as *Ordering does not fill it back in*
+    in *Decisions*: nothing connects a placed order back to the table.
+    Neither has been asked for.
+12. flow.md lists **six open questions** that are still open — notably where
     the flow is entered in real Odin, which users may order, and how the
     *In transit* update reaches Odin.
 
@@ -790,6 +866,20 @@ Regions — check both, because almost everything below now has two answers:
   States and **GST (5%)** with a calculated amount in Canada
 - the two Ingenico renders sit on the sunken image box with no visible white
   rectangle around them, on both the card and the detail page
+- in Phase 2 *Order devices* opens a menu, and in Phase 1 it is a plain button
+  that goes straight to the catalogue. *Order new devices* goes there too, with
+  nothing carried. *Replace existing device* opens a dialog whose *Continue* is
+  dead until a row is ticked — tick one, continue, and the checkout shows
+  **Devices being replaced** under the device lines, the confirmation shows a
+  **Replacing** row, and the order's summary shows a *Devices being replaced*
+  card. An ordinary order shows none of the three, and neither does a Phase 1
+  order placed after a Phase 2 session
+- the Devices table is empty in Phase 1 — *No devices yet.*, *Viewing 0 - 0*,
+  both pager buttons disabled — and in Phase 2 holds the single Ingenico Lane
+  3600 row, Clubessential / Front Desk 1, **Created at March 10, 2025**,
+  Activated. Switch phase in the bar and the row comes and goes on reload.
+  Searching for a name that is not there must say *No devices match these
+  filters* in Phase 2 and *No devices yet.* in Phase 1
 - every device image sits inside its box, in **Safari as well as Chrome** —
   the catalogue cards, both Victa detail pages (their renders are tall
   portraits, which is what broke) and the thumbnails in the *Edit order*

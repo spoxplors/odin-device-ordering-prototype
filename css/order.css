@@ -382,6 +382,48 @@
 
 .atlas .empty-state { padding: 64px var(--space-padding-hero); text-align: center; color: var(--color-text-subtle); }
 
+/* ---------- Replacing existing devices ----------
+
+   Two pieces, both Phase 2 only. The picker is the table inside the Devices
+   page's Replace existing device dialog; `.replaced` is the read-only list of
+   what is being replaced, which the checkout, the confirmation and the order
+   summary all render through replacedListHtml() in js/order.js.
+   ------------------------------------------------------------------------ */
+
+/* The picker is an .otable with a checkbox column in front. Atlas publishes no
+   checkbox, so this is the native control tinted with the brand token rather
+   than a drawn one — the box is 1 of 2 controls in the dialog and not worth a
+   composed component. */
+.atlas .picker { width: 100%; }
+.atlas .picker th:first-child, .atlas .picker td:first-child { width: 44px; }
+.atlas .picker input[type="checkbox"] {
+  width: 16px; height: 16px; margin: 0;
+  accent-color: var(--color-background-brand-default);
+  cursor: pointer;
+}
+.atlas .picker tbody tr { cursor: pointer; }
+.atlas .picker__name { font-weight: var(--type-body-bold-weight); }
+.atlas .picker__sub { color: var(--color-text-secondary); }
+/* Shared with the replacement list below: a device id reads as code wherever
+   it appears. */
+.atlas .device-id {
+  font-family: var(--type-code-default-family), monospace;
+  font-size: var(--type-code-default-size);
+  color: var(--color-text-subtle);
+}
+
+.atlas .replaced { display: flex; flex-direction: column; gap: var(--space-gap-related); }
+
+.atlas .replaced__item {
+  display: flex; align-items: flex-start; gap: var(--space-gap-related);
+  padding: var(--space-padding-cell) 0;
+}
+
+.atlas .replaced__body { display: flex; flex-direction: column; min-width: 0; }
+.atlas .replaced__name { font-weight: var(--type-body-bold-weight); }
+.atlas .replaced__meta { color: var(--color-text-secondary); font-size: var(--type-body-small-size);
+  line-height: var(--type-body-small-line-height); }
+
 @media (max-width: 1100px) {
   .atlas .grid, .atlas .detail, .atlas .checkout, .atlas .form-grid { grid-template-columns: minmax(0, 1fr); }
   .atlas .checkout__left-inner { max-width: none; margin-left: 0; }

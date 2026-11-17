@@ -49,11 +49,13 @@ function esc(value) {
 
 /* ---------- Derivation ---------- */
 
+/* fleetRows() is in js/data.js, so the Replace existing device dialog sees the
+   same fleet this table does. */
 function visibleRows() {
   const q = state.search.trim().toLowerCase();
   const f = state.filters;
 
-  let rows = DEVICE_ROWS.filter(function (d) {
+  let rows = fleetRows().filter(function (d) {
     if (q && d.id.toLowerCase().indexOf(q) === -1 && d.deviceName.toLowerCase().indexOf(q) === -1) return false;
     if (f.status.length && f.status.indexOf(d.status) === -1) return false;
     if (f.model && d.model !== f.model) return false;
@@ -131,7 +133,9 @@ function render() {
   els.empty.hidden = rows.length !== 0;
   /* An empty table and a filter that matches nothing are different things to
      say, and with no devices at all the filter wording would be misleading. */
-  els.empty.textContent = DEVICE_ROWS.length
+  /* fleetRows(), not DEVICE_ROWS: in Phase 1 the table holds nothing, and
+     saying the filters are to blame would be wrong. */
+  els.empty.textContent = fleetRows().length
     ? 'No devices match these filters.'
     : 'No devices yet.';
 

@@ -115,6 +115,16 @@ function render() {
       '</div>' +
     '</div>' +
 
+    /* Only orders placed through Replace existing device carry a list, so an
+       ordinary order shows no such card. Orders placed before this existed
+       have no `replacing` at all, which is why the length check is guarded. */
+    (order.replacing && order.replacing.length
+      ? '<div class="card" style="margin-bottom:var(--space-gap-group)">' +
+          '<h2 class="t-card-title summary-card__title">Devices being replaced</h2>' +
+          replacedListHtml(order.replacing) +
+        '</div>'
+      : '') +
+
     '<div class="card card--flush summary-lines">' +
       '<h2 class="t-card-title summary-card__title summary-lines__title">Devices</h2>' +
       order.lines.map(function (l) {

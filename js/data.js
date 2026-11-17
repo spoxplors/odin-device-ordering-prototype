@@ -112,9 +112,60 @@ function buildDevices(count) {
   return rows;
 }
 
-/* The table starts empty. The prototype's story is a business ordering its
-   first devices, so the 137 synthetic rows that used to fill this page are not
-   generated. buildDevices() is kept intact — put a count back here to restore
-   them. Nothing else depends on the rows: the filter panel is built from
-   STATUSES, MODELS and DEVICE_BUSINESSES, not from what is in the table. */
-const DEVICE_ROWS = buildDevices(0);
+function modelByName(name) {
+  return MODELS.filter(function (m) { return m.name === name; })[0];
+}
+
+/* ---------- Devices already in the fleet ----------
+
+   Hand-written rather than generated, because each one stands for something
+   the prototype is telling you about this business rather than for fleet
+   texture. `phase2Only` keeps a row out of the table in Phase 1: Phase 1 is
+   the beta, where the business is ordering its first devices onto an empty
+   table, and an already-deployed device would contradict that. js/app.js does
+   the filtering — see fleetRows() there.
+
+   The dates are built in local time, not UTC, so the table reads 10 March
+   2025 wherever it is opened; a UTC date renders as the 9th west of
+   Greenwich. The time of day, the activation date, the id, the device name
+   and the merchant are invented, as all data in this file is. */
+const LANE_3600 = modelByName('Ingenico Lane 3600');
+const LANE_3600_ORDERED = new Date(2025, 2, 10, 9, 42);
+const LANE_3600_ACTIVATED = new Date(2025, 2, 14, 14, 18);
+
+const EXISTING_DEVICES = [
+  {
+    id: 'pdv_7c41ab30e925',
+    business: 'Clubessential',
+    merchant: 'Clubessential',
+    deviceName: 'Front Desk 1',
+    model: LANE_3600.name,
+    modelImg: LANE_3600.img,
+    modelFit: LANE_3600.fit,
+    modelInset: LANE_3600.inset,
+    createdAt: LANE_3600_ORDERED,
+    updatedAt: LANE_3600_ACTIVATED,
+    createdLabel: formatDate(LANE_3600_ORDERED),
+    updatedLabel: formatDate(LANE_3600_ACTIVATED),
+    status: 'Activated',
+    phase2Only: true
+  }
+];
+
+/* The table holds no generated rows. The prototype's story is a business
+   ordering its first devices, so the 137 synthetic rows that used to fill this
+   page are not generated. buildDevices() is kept intact — put a count back
+   here to restore them. Nothing else depends on the rows: the filter panel is
+   built from STATUSES, MODELS and DEVICE_BUSINESSES, not from what is in the
+   table. */
+const DEVICE_ROWS = buildDevices(0).concat(EXISTING_DEVICES);
+
+/* The fleet for the phase being shown, and the only list anything should
+   render: a `phase2Only` row contradicts Phase 1's story of a business
+   ordering its first devices onto an empty table. The phase lives in the
+   ordering module's state, which is why devices.html loads js/order.js before
+   this file. Both the table (js/app.js) and the Replace existing device
+   dialog (js/replace-devices.js) read it, so they can never disagree. */
+function fleetRows() {
+  return DEVICE_ROWS.filter(function (d) { return !d.phase2Only || isPhase2(); });
+}

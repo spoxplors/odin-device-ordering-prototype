@@ -44,6 +44,13 @@ const DEFAULT_STATE = {
   /* null = use the business's address on file for the current region. */
   address: null,
   contact: { recipient: '', email: '', phone: '' },
+  /* The devices this order replaces, chosen in the Replace existing device
+     dialog on the Devices page. Each entry is a SNAPSHOT — id, device name and
+     model — not a reference: js/data.js, which holds the fleet, is loaded on
+     devices.html alone, so the checkout and the order summary have no way to
+     look a device up again. Empty means an ordinary new-device order, which is
+     every Phase 1 order. */
+  replacing: [],
   orders: []
 };
 
@@ -107,6 +114,7 @@ function setRegion(code) {
   if (next === state.region) return;
   state.region = next;
   state.cart = {};
+  state.replacing = [];
   state.address = null;
   state.orders = [];
   commit();
@@ -114,6 +122,38 @@ function setRegion(code) {
 
 /* Phase 1 has no government branch, so the merchant type only bites in Phase 2. */
 function isGovernment() { return isPhase2() && state.merchantType === 'government'; }
+
+/* ---------- Replacing existing devices ----------
+   Phase 2 only, like the dropdown that sets it: Phase 1's Devices table has no
+   existing devices to replace, and a list left over from a Phase 2 session
+   must not surface after a switch down to Phase 1. */
+
+function replacingDevices() {
+  if (!isPhase2()) return [];
+  return Array.isArray(state.replacing) ? state.replacing : [];
+}
+
+function setReplacing(list) {
+  state.replacing = (list || []).map(function (d) {
+    return { id: d.id, deviceName: d.deviceName, model: d.model };
+  });
+  commit();
+}
+
+/* The one rendering of a replacement list, used by the checkout, the
+   confirmation and the order summary so the three cannot drift apart. */
+function replacedListHtml(list) {
+  return '<div class="replaced">' + list.map(function (d) {
+    return '<div class="replaced__item">' +
+      '<span class="ms ms--secondary" aria-hidden="true">swap_horiz</span>' +
+      '<span class="replaced__body">' +
+        '<span class="replaced__name">' + esc(d.deviceName) + '</span>' +
+        '<span class="replaced__meta">' + esc(d.model) + ' · <span class="device-id">' +
+          esc(d.id) + '</span></span>' +
+      '</span>' +
+    '</div>';
+  }).join('') + '</div>';
+}
 
 /* 'card' | 'invoice' — what the order will actually be settled by.
 
@@ -190,8 +230,12 @@ function addToCart(deviceId, qty) {
   setQty(deviceId, (state.cart[deviceId] || 0) + (Number(qty) || 1));
 }
 
+/* The replacement list is part of the same intent as the cart — this order is
+   replacing those devices — so it goes when the cart goes, and a new order
+   starts from the Devices page again rather than inheriting the last one's. */
 function clearCart() {
   state.cart = {};
+  state.replacing = [];
   commit();
 }
 
@@ -266,6 +310,9 @@ function submitOrder() {
     country: currentRegion().country,
     address: currentAddress(),
     contact: Object.assign({}, state.contact),
+    /* Snapshotted onto the order, so the summary still shows what this order
+       replaced long after state.replacing has been cleared for the next one. */
+    replacing: replacingDevices(),
     lines: t.lines.map(function (l) {
       return { id: l.device.id, name: l.device.name, qty: l.qty, unit: l.device.price, lineTotal: l.lineTotal };
     }),

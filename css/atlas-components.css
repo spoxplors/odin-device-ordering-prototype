@@ -374,6 +374,57 @@
    css/atlas.css: reasoned from neighbours, not read off a frame.
 
    z-index clears the Odin shell, whose highest layer is 50 in css/styles.css. */
+/* ---------- Menu (composed) ----------
+
+   Atlas publishes menu tokens (--component-menu-*) but no Menu component, so
+   this is composed from them the way the modal and the stepper are. It is the
+   dropdown under the Devices page's Order devices button; the button itself is
+   an ordinary Atlas .btn.
+   ------------------------------------------------------------------------ */
+
+.atlas .menu-wrap { position: relative; display: inline-flex; }
+
+.atlas .menu {
+  position: absolute;
+  top: calc(100% + var(--space-gap-pair));
+  right: 0;
+  z-index: 50;
+  min-width: var(--component-menu-min-width);
+  max-height: var(--component-menu-max-height);
+  overflow-y: auto;
+  padding: var(--space-padding-cell);
+  background: var(--color-background-surface-raised-1);
+  border: var(--border-default) solid var(--color-border-default);
+  border-radius: var(--radius-default);
+  box-shadow: var(--shadow-sm);
+}
+
+.atlas .menu[hidden] { display: none; }
+
+.atlas .menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-gap-related);
+  width: 100%;
+  padding: var(--space-padding-cell) var(--space-padding-item);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--type-body-default-size);
+  line-height: var(--type-body-default-line-height);
+  color: var(--color-text-primary);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.atlas .menu__item:hover { background: var(--color-background-hover); }
+.atlas .menu__item:focus-visible {
+  outline: var(--border-focus-width) solid var(--color-border-focus);
+  outline-offset: calc(var(--border-focus-offset) * -1);
+}
+
 .atlas .modal {
   position: fixed;
   inset: 0;
@@ -421,6 +472,12 @@
   padding: var(--space-padding-hero);
   background: var(--color-background-surface-sunken);
   border-top: var(--border-default) solid var(--color-border-default);
+}
+
+/* The cart dialog stacks its subtotal above its button; the device picker
+   wants its count on the left and its buttons on the right. */
+.atlas .modal__foot--split {
+  flex-direction: row; align-items: center; justify-content: space-between;
 }
 
 /* ==========================================================================
