@@ -41,10 +41,17 @@ has been reviewed by a human.** The user has been steering it screen by screen,
 so the *Decisions* section is where their instructions are recorded — read it
 before changing anything there.
 
-**The region round is not committed yet.** Everything before it is: `main`
-was clean at `b446764`, pushed, with the live site built from it, and the
-history to that point, newest first, is
+**Everything is committed and pushed**, as of 17 November 2026: `main` is
+clean, in step with `origin/main`, and the live site is built from it. The
+history is below, newest first — not counting the commit that recorded this
+line, which lands on top of it.
 
+- `684bc1d` — Carry Order devices onto Orders, and name each order's type
+- `123b2a1` — Add a Device Admin page, and let stock govern the ordering flow
+- `bd5832e` — Add an existing device and a replace-device path, both Phase 2
+- `7700d86` — Fix device images overflowing their box in Safari
+- `a8f0eb8` — Make the starter page the opportunity statement
+- `aec87c3` — Add US and Canada regions to the ordering flow
 - `b446764` — Empty the Devices table, add a cart toast, simplify Phase 2
 - `261d0a2` — Use the real device prices, in USD
 - `b53c27b` — Make the sidebar collapse button work
