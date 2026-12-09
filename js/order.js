@@ -486,8 +486,10 @@ function submitOrder() {
     /* A government order is not on its way until the purchase order and
        invoice have been dealt with outside Odin, so it does not start as
        In transit the way every other order does. */
-    status: method === 'invoice' ? 'Awaiting purchase order' : 'In transit'
+    status: method === 'invoice' ? 'Awaiting purchase order' : 'Order Placed'
   };
+  /* The history starts with the placement; each status change appends to it. */
+  order.history = [{ event: 'Order placed', status: order.status, at: order.placedAt, by: currentActorName() }];
   state.orders.unshift(order);
   takeStockForOrder(order.lines);
   clearCart();
@@ -497,6 +499,43 @@ function submitOrder() {
   state.division = '';
   commit();
   return order;
+}
+
+/* ---------- Order status ----------
+   Lifecycle: Order Placed, then Central Ops marks it Shipped or Canceled from
+   the order summary. Phase 2 government orders start at Awaiting purchase order
+   and can be moved the same way. There is no sign-in in the prototype, so the
+   "by" on each event is a fixed name per role. */
+const ORDER_ACTORS = { ops: 'Tony Stark', merchant: 'Pepper Potts' };
+
+function currentActorName() { return ORDER_ACTORS[state.mode] || ORDER_ACTORS.ops; }
+
+/* Orders saved before this lifecycle existed say 'In transit'. */
+function orderStatus(order) { return order.status === 'In transit' ? 'Order Placed' : order.status; }
+
+function orderIsOpen(order) {
+  const s = orderStatus(order);
+  return s !== 'Shipped' && s !== 'Canceled';
+}
+
+function orderHistory(order) {
+  return order.history && order.history.length ? order.history
+    : [{ event: 'Order placed', status: orderStatus(order), at: order.placedAt, by: ORDER_ACTORS.ops }];
+}
+
+function setOrderStatus(order, status) {
+  order.history = orderHistory(order).concat([
+    { event: 'Order status updated', status: status, at: new Date().toISOString(), by: currentActorName() }
+  ]);
+  order.status = status;
+  commit();
+}
+
+function statusBadgeHtml(status) {
+  const cls = status === 'Shipped' ? 'badge--success'
+    : status === 'Canceled' ? 'badge--error'
+    : status === 'Order Placed' || status === 'In transit' ? 'badge--brand' : 'badge--neutral';
+  return '<span class="badge badge--status ' + cls + '">' + esc(status === 'In transit' ? 'Order Placed' : status) + '</span>';
 }
 
 function orderByNumber(num) {
@@ -548,7 +587,7 @@ function cartButtonHtml() {
 
 let flowToastTimer;
 
-function showFlowToast(message) {
+function showFlowToast(message, position) {
   let toast = document.getElementById('flow-toast');
 
   if (!toast) {
@@ -560,6 +599,7 @@ function showFlowToast(message) {
     document.querySelector('.atlas').appendChild(toast);
   }
 
+  toast.classList.toggle('flow-toast--top', position === 'top');
   toast.innerHTML =
     '<span class="ms ms--success" aria-hidden="true">check_circle</span>' +
     '<span>' + esc(message) + '</span>';

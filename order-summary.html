@@ -9,11 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=2">
-<link rel="stylesheet" href="css/atlas.css?v=2">
-<link rel="stylesheet" href="css/atlas-components.css?v=2">
-<link rel="stylesheet" href="css/order.css?v=2">
-<link rel="stylesheet" href="css/prototype-bar.css?v=2">
+<link rel="stylesheet" href="css/styles.css?v=7">
+<link rel="stylesheet" href="css/atlas.css?v=7">
+<link rel="stylesheet" href="css/atlas-components.css?v=7">
+<link rel="stylesheet" href="css/order.css?v=7">
+<link rel="stylesheet" href="css/prototype-bar.css?v=7">
 </head>
 <body>
 
@@ -26,20 +26,17 @@
   </div>
 </template>
 
-<script src="js/shell.js?v=2"></script>
-<script src="js/devices-catalogue.js?v=2"></script>
-<script src="js/order.js?v=2"></script>
-<script src="js/prototype-bar.js?v=2"></script>
+<script src="js/shell.js?v=7"></script>
+<script src="js/devices-catalogue.js?v=7"></script>
+<script src="js/order.js?v=7"></script>
+<script src="js/prototype-bar.js?v=7"></script>
 <script>
 renderShell('orders').append(document.getElementById('page-template').content);
 
 const order = orderByNumber(new URLSearchParams(location.search).get('no'));
 const main = document.getElementById('main');
 
-function statusBadge(status) {
-  const cls = status === 'In transit' ? 'badge--brand' : 'badge--neutral';
-  return '<span class="badge ' + cls + '">' + esc(status) + '</span>';
-}
+function statusBadge(status) { return statusBadgeHtml(status); }
 
 function row(key, val) {
   return '<div class="row"><span class="row__key">' + esc(key) + '</span>' +
@@ -90,13 +87,19 @@ function render() {
     '</a>' +
     '<div class="page__head">' +
       '<h1 class="t-page-title">Order ' + esc(order.number) + '</h1>' +
+      (canUpdateStatus()
+        ? '<div class="page__actions">' +
+            '<button class="btn btn--primary" type="button" id="update-status">Update order status</button>' +
+            '<button class="btn btn--tint-error" type="button" id="cancel-order">Cancel order</button>' +
+          '</div>'
+        : '') +
     '</div>' +
 
     '<div class="summary-grid">' +
       '<div class="card">' +
         '<h2 class="t-card-title summary-card__title">Order</h2>' +
         '<div class="rows">' +
-          row('Status', statusBadge(order.status)) +
+          row('Status', statusBadge(orderStatus(order))) +
           row('Placed', esc(formatPlaced(order.placedAt))) +
           row('Business', esc(order.business)) +
           row('Merchant', esc(order.merchant)) +
@@ -156,7 +159,99 @@ function render() {
         '<div class="row summary__grand"><span class="row__key">' + esc(totalLabel(order)) + '</span>' +
           '<span class="row__val">' + esc(money(order.total, order.region)) + '</span></div>' +
       '</div>' +
+    '</div>' +
+
+    historyHtml();
+  bindActions();
+}
+
+/* Only Central Ops moves an order along, and only while it is still open. */
+function canUpdateStatus() { return state.mode === 'ops' && orderIsOpen(order); }
+
+function formatEventTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) +
+    ' ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+function historyHtml() {
+  const events = orderHistory(order);
+  return '<section class="history">' +
+    '<h2 class="t-card-title">Order History</h2>' +
+    '<p class="t-body-large t-secondary history__sub">View all timeline events</p>' +
+    '<div class="card"><ol class="timeline">' +
+    events.map(function (e, i) {
+      return '<li class="timeline__item' + (i === events.length - 1 ? ' timeline__item--last' : '') + '">' +
+        '<span class="timeline__dot" aria-hidden="true"></span>' +
+        '<div class="timeline__body">' +
+          '<div class="timeline__title"><span class="t-body-bold">' + esc(e.event) + '</span>' +
+            (i === 0 ? '' : statusBadge(e.status)) + '</div>' +
+          '<span class="t-secondary">' + esc(formatEventTime(e.at)) + '</span>' +
+          '<span class="t-secondary">by: ' + esc(e.by) + '</span>' +
+        '</div></li>';
+    }).join('') +
+    '</ol></div></section>';
+}
+
+/* ---------- Status modal ----------
+   One dialog for both actions. Cancel / Escape / the backdrop leave the order
+   untouched; the confirm button writes the new status, redraws the page and
+   shows the toast. */
+let modalReturnFocus = null;
+
+function openStatusModal(target) {
+  const shipping = target === 'Shipped';
+  const host = document.createElement('div');
+  host.className = 'modal';
+  host.id = 'status-modal';
+  host.setAttribute('role', 'dialog');
+  host.setAttribute('aria-modal', 'true');
+  host.setAttribute('aria-labelledby', 'status-modal-title');
+  host.innerHTML =
+    '<div class="modal__dialog modal__dialog--small">' +
+      '<div class="modal__head">' +
+        '<h2 class="t-card-title modal__title" id="status-modal-title">' +
+          (shipping ? 'Update Order Status' : 'Cancel Order') + '</h2>' +
+      '</div>' +
+      '<div class="modal__body modal__body--text">' +
+        '<p class="t-body-large">The current order status is <strong>' + esc(orderStatus(order)) + '</strong></p>' +
+        '<p class="t-body-large">' + (shipping
+          ? 'Would you like to update the order status to: <strong>Shipped</strong>?'
+          : 'Would you like to cancel this order?') + '</p>' +
+      '</div>' +
+      '<div class="modal__foot modal__foot--actions">' +
+        '<button class="btn btn--secondary" type="button" id="status-cancel">' + (shipping ? 'Cancel' : 'Go back') + '</button>' +
+        '<button class="btn ' + (shipping ? 'btn--primary' : 'btn--danger') + '" type="button" id="status-confirm">' +
+          (shipping ? 'Yes, mark as Shipped' : 'Yes, cancel order') + '</button>' +
+      '</div>' +
     '</div>';
+  modalReturnFocus = document.activeElement;
+  document.querySelector('.atlas').appendChild(host);
+
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    host.remove();
+    if (modalReturnFocus && document.contains(modalReturnFocus)) modalReturnFocus.focus();
+  }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+  document.addEventListener('keydown', onKey);
+  host.addEventListener('click', function (e) { if (e.target === host) close(); });
+  host.querySelector('#status-cancel').addEventListener('click', close);
+  host.querySelector('#status-confirm').addEventListener('click', function () {
+    document.removeEventListener('keydown', onKey);
+    host.remove();
+    setOrderStatus(order, target);
+    render();
+    showFlowToast(shipping ? 'Order marked as Shipped' : 'Order canceled', 'top');
+  });
+  host.querySelector('#status-confirm').focus();
+}
+
+function bindActions() {
+  const upd = document.getElementById('update-status');
+  const can = document.getElementById('cancel-order');
+  if (upd) upd.addEventListener('click', function () { openStatusModal('Shipped'); });
+  if (can) can.addEventListener('click', function () { openStatusModal('Canceled'); });
 }
 
 if (order) render(); else renderMissing();
