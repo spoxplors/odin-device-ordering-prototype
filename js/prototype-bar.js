@@ -113,9 +113,9 @@
 
     bar.querySelector('#proto-mode').addEventListener('change', function () {
       state.mode = this.value;
-      /* Same rule the checkout applied when this control lived there: ops has
+      /* Same rule the checkout applied when this control lived there: in Phase 2 ops has
          to choose a merchant deliberately, so the inherited one is cleared. */
-      state.merchant = this.value === 'ops' ? '' : businessByName(state.business).merchants[0];
+      state.merchant = (this.value === 'ops' && isPhase2()) ? '' : businessByName(state.business).merchants[0];
       commit();
       reloadWithoutPhase();
     });

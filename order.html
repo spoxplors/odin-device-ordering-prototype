@@ -126,9 +126,9 @@ function selectField(id, label, placeholder, optionList, selected, disabled) {
 
 function chooseBusiness(name) {
   state.business = name;
-  /* Ops chooses the merchant deliberately at checkout; anyone else orders for
-     the business's own merchant. Same rule the prototype bar applies. */
-  state.merchant = isOps() ? '' : businessByName(name).merchants[0];
+  /* In Phase 2 ops chooses the merchant deliberately at checkout; otherwise the
+     order is for the business's own merchant. Same rule the prototype bar applies. */
+  state.merchant = (isOps() && isPhase2()) ? '' : businessByName(name).merchants[0];
   state.businessChosen = true;
   resetAddressToBusiness();
   resetContactToBusiness();
