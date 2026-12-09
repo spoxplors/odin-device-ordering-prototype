@@ -34,7 +34,11 @@
 renderShell('device-list').append(document.getElementById('page-template').content);
 
 const view = document.getElementById('view');
-let editingAddress = false;
+let editingDelivery = false;
+
+/* The checkout always opens on standard delivery; the choice is only kept
+   while this page is open. */
+state.shippingMethod = 'standard';
 
 /* ---------- Empty cart ---------- */
 
@@ -52,23 +56,30 @@ function renderEmpty() {
     '</main>';
 }
 
-/* ---------- Address ---------- */
+/* ---------- Delivery information ---------- */
 
-function addressBlock() {
+/* Who receives the order and where it goes, in one card: first and last name,
+   phone, company and address. It opens on the business owner and the business
+   address on file, as plain text. Edit opens every field; Save keeps what was
+   typed, and Reset puts the business's own details back. */
+function deliveryBlock() {
+  const c = currentContact();
   const a = currentAddress();
-  if (!editingAddress) {
+  if (!editingDelivery) {
     return '<div class="address">' +
+      '<div class="address__block">' +
+        '<span class="line__name">' + esc((c.firstName + ' ' + c.lastName).trim()) + '</span>' +
+        '<span>' + esc(c.phone) + '</span>' +
+      '</div>' +
       '<div class="address__block">' +
         addressLines(a).map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') +
       '</div>' +
-      '<div><button class="btn btn--secondary btn--small" type="button" id="edit-address">' +
-        '<span class="ms" aria-hidden="true">edit</span>Edit address</button></div>' +
     '</div>';
   }
-  function field(id, label, value, full, placeholder) {
+  function field(id, label, value, full, placeholder, type) {
     return '<label class="field' + (full ? ' field--full' : '') + '">' +
       '<span class="field__label">' + esc(label) + '</span>' +
-      '<span class="input"><input id="' + id + '" type="text" value="' + esc(value) + '"' +
+      '<span class="input"><input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value) + '"' +
         (placeholder ? ' placeholder="' + esc(placeholder) + '"' : '') + '></span>' +
     '</label>';
   }
@@ -87,6 +98,9 @@ function addressBlock() {
 
   return '<div class="address">' +
     '<div class="form-grid">' +
+      field('del-first', 'First name', c.firstName) +
+      field('del-last', 'Last name', c.lastName) +
+      field('del-phone', 'Phone number', c.phone, true, null, 'tel') +
       field('addr-company', 'Company name', a.company, true) +
       field('addr-line1', 'Address line 1', a.line1, true) +
       field('addr-line2', 'Address line 2', a.line2, true) +
@@ -104,9 +118,32 @@ function addressBlock() {
         '<span class="field__helper">Set by the Region in the prototype bar.</span></label>' +
     '</div>' +
     '<div style="display:flex;gap:var(--space-gap-related)">' +
-      '<button class="btn btn--primary btn--small" type="button" id="save-address">Save address</button>' +
-      '<button class="btn btn--tertiary btn--small" type="button" id="reset-address">Reset to business address</button>' +
+      '<button class="btn btn--primary btn--small" type="button" id="save-delivery">Save</button>' +
+      '<button class="btn btn--tertiary btn--small" type="button" id="reset-delivery">Reset to business owner and address</button>' +
     '</div>' +
+  '</div>';
+}
+
+/* ---------- Shipping method ----------
+
+   Atlas publishes no radio card, so the rows are composed (.pay-option in
+   css/order.css): the native radio carries the state and the whole card is
+   the target. Standard is always the one selected on arrival. */
+function shippingMethodBlock() {
+  const current = currentShippingMethod();
+  return '<div class="pay-options" role="radiogroup" aria-label="Shipping method">' +
+    Object.keys(SHIPPING_METHODS).map(function (key) {
+      const m = SHIPPING_METHODS[key];
+      const on = key === current;
+      return '<label class="pay-option' + (on ? ' is-selected' : '') + '">' +
+        '<input class="pay-option__radio" type="radio" name="shipping-method" value="' + key + '"' +
+          (on ? ' checked' : '') + '>' +
+        '<span class="pay-option__body">' +
+          '<span class="pay-option__title">' + esc(m.label) + '</span>' +
+          '<span class="pay-option__text">' + esc(m.text) + '</span>' +
+        '</span>' +
+      '</label>';
+    }).join('') +
   '</div>';
 }
 
@@ -164,32 +201,44 @@ function row(key, val, cls) {
     '<span class="row__val">' + val + '</span></div>';
 }
 
-/* Phase 1 shows what an order would cost and then cancels it; Phase 2 shows
-   what is actually being charged. The discount row only appears when there is
-   a discount, so the two read as the same summary with different inputs. */
+/* Phase 1 shows the order total but takes no payment at the time of order;
+   Phase 2 shows what is actually being charged. There is no discount in either. */
 function summaryBlock(t) {
   const rows = [row('Subtotal', esc(money(t.subtotal)))];
 
-  if (t.discount > 0) {
-    rows.push(row('BETA discount (100%)', '−' + esc(money(t.discount)), 'summary__discount'));
-  }
-
   if (isPhase2()) {
-    rows.push(row('Shipping', esc(money(t.shipping))));
+    rows.push(row('Shipping', '<span class="t-subtle">' + esc(SHIPPING_METHODS[currentShippingMethod()].summary) + '</span>'));
     rows.push(row(esc(t.taxLabel), t.taxNote
       ? '<span class="t-subtle">' + esc(t.taxNote) + '</span>'
       : esc(money(t.tax))));
   } else {
-    rows.push(row('Shipping', '<span class="t-subtle">Free during beta</span>'));
-    rows.push(row('Tax', '<span class="t-subtle">' + esc(money(0)) + '</span>'));
+    rows.push(row('Shipping', '<span class="t-subtle">' + esc(SHIPPING_METHODS[currentShippingMethod()].summary) + '</span>'));
+    rows.push(row('Tax', '<span class="t-subtle">Calculated on final invoice</span>'));
   }
 
   return '<div class="summary">' + rows.join('') +
     '<hr class="divider">' +
     row(isPhase2() ? 'Total due' : 'Payment total', esc(money(t.total)), 'summary__grand') +
+    /* Phase 1 takes no payment at the time of order, so the total is the
+       devices alone: the final invoice adds tax, and shipping too for next
+       day. Phase 2 keeps its own wording (next day only; tax has its note). */
+    (function () {
+      const nextDay = currentShippingMethod() === 'nextDay';
+      let text = '';
+      if (!isPhase2()) {
+        text = nextDay
+          ? 'Payment total will be updated on the final invoice to include the updated shipping and tax cost'
+          : 'Payment total will be updated on the final invoice to include the tax calculation';
+      } else if (nextDay) {
+        text = 'Payment total will be updated on the final invoice to include the updated shipping cost';
+      }
+      return text
+        ? '<p class="t-caption t-subtle" style="margin:var(--space-gap-related) 0 0">' + esc(text) + '</p>'
+        : '';
+    })() +
     (isPhase2()
       ? '<p class="t-caption t-subtle" style="margin:var(--space-gap-related) 0 0">' +
-        'Shipping and tax are indicative placeholder rates, not a tax calculation.</p>'
+        'Tax is an indicative placeholder rate, not a tax calculation.</p>'
       : '') +
   '</div>';
 }
@@ -262,20 +311,20 @@ function paymentBlock(t) {
   '</section>';
 }
 
-/* The banner above the order. Phase 1 explains why nothing is charged; Phase 2
-   has a real amount, so it explains what happens on submit instead. */
-function headerCallout(t) {
-  if (!isPhase2()) {
-    return '<div class="callout callout--info">' +
-      '<span class="ms" aria-hidden="true">info</span>' +
-      '<span class="callout__body">' +
-        '<span class="callout__title">No payment is taken during beta</span>' +
-        '<span class="callout__text">A 100% beta discount brings the payment total to ' + esc(money(0)) +
-        '. Operations is emailed when you submit, and fulfils the order outside Odin.</span>' +
-      '</span>' +
-    '</div>';
-  }
+/* The banner above the order. Phase 1 has none here: its beta notice sits under
+   the Submit button (betaCallout). Phase 2 explains what happens on submit. */
+function betaCallout() {
+  if (isPhase2()) return '';
+  return '<div class="callout callout--info">' +
+    '<span class="ms" aria-hidden="true">info</span>' +
+    '<span class="callout__body">' +
+      '<span class="callout__title">No payment is taken at time of order</span>' +
+      '<span class="callout__text">Once you place this order, it will be received by the central operations device team to place the final order. They will provide the invoice to your business unit, so that you can collect from the business/merchant that you have ordered for.</span>' +
+    '</span>' +
+  '</div>';
+}
 
+function headerCallout(t) {
   if (isGovernment()) {
     return '<div class="callout callout--info">' +
       '<span class="ms" aria-hidden="true">info</span>' +
@@ -367,11 +416,14 @@ function renderCheckout() {
 
   view.innerHTML =
     '<div class="page">' +
-    /* Same way back as the detail page: neither is reachable from the nav. */
-    '<a class="btn btn--tertiary back-link" href="order.html">' +
-      '<span class="ms" aria-hidden="true">chevron_left</span>Return to Devices' +
-    '</a>' +
-    '<div class="page__head"><h1 class="t-page-title">Checkout</h1></div>' +
+    /* Same way back as the detail page: neither is reachable from the nav.
+       The link and the title share one sticky bar — see .page__head--sticky. */
+    '<div class="page__head page__head--sticky">' +
+      '<a class="btn btn--tertiary back-link" href="order.html">' +
+        '<span class="ms" aria-hidden="true">chevron_left</span>Return to Devices' +
+      '</a>' +
+      '<h1 class="t-page-title">Checkout</h1>' +
+    '</div>' +
     '<div class="checkout">' +
       '<div class="checkout__left"><div class="checkout__left-inner">' +
         '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-gap-group)">' +
@@ -397,24 +449,19 @@ function renderCheckout() {
         /* All three fields are optional, in both modes — the description says
            so. Nothing here gates submit. */
         '<section class="card">' +
-          '<h2 class="t-card-title">Delivery Contact Information</h2>' +
-          '<p class="t-body-small t-subtle" style="margin:var(--space-gap-pair) 0 var(--space-gap-group)">Optionally add contact information for delivery updates.</p>' +
-          '<div class="form-grid">' +
-            '<label class="field field--full"><span class="field__label">Recipient’s name</span>' +
-              '<span class="input"><input id="recipient" type="text" value="' + esc(state.contact.recipient) + '" placeholder="Who should we address it to?"></span></label>' +
-            '<label class="field field--full"><span class="field__label">Email</span>' +
-              '<span class="input"><input id="email" type="email" value="' + esc(state.contact.email) + '" placeholder="name@example.com"></span>' +
-              '<span class="field__helper">Used for delivery updates only.</span></label>' +
-            '<label class="field field--full"><span class="field__label">Contact phone number</span>' +
-              '<span class="input"><input id="phone" type="tel" value="' + esc(state.contact.phone) + '" placeholder="+44 20 7946 0000"></span>' +
-              '<span class="field__helper">Used for delivery updates only.</span></label>' +
+          /* Edit sits top right, level with the title; while editing, Save and
+             Reset take over below, so the button goes. */
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-gap-group)">' +
+            '<h2 class="t-card-title">Delivery Information</h2>' +
+            (editingDelivery ? '' : '<button class="btn btn--secondary btn--small" type="button" id="edit-delivery">Edit</button>') +
           '</div>' +
+          '<p class="t-body-small t-subtle" style="margin:var(--space-gap-pair) 0 var(--space-gap-group)">Defaults to the business owner and business address on file.</p>' +
+          deliveryBlock() +
         '</section>' +
 
         '<section class="card">' +
-          '<h2 class="t-card-title">Shipping address</h2>' +
-          '<p class="t-body-small t-subtle" style="margin:var(--space-gap-pair) 0 var(--space-gap-group)">Defaults to the business address on file.</p>' +
-          addressBlock() +
+          '<h2 class="t-card-title">Shipping method</h2>' +
+          shippingMethodBlock() +
         '</section>' +
 
         /* Payment sits last, directly above the button that acts on it. In
@@ -423,7 +470,8 @@ function renderCheckout() {
 
         '<button class="btn btn--primary btn--large" type="button" id="submit" style="width:100%">' +
           submitLabel() + '</button>' +
-        '<p class="t-caption t-subtle" style="margin:0;text-align:center">Delivering to ' + esc(currentRegion().label) + '</p>' +
+        /* Phase 1's beta notice, directly under the button it explains. */
+        betaCallout() +
       '</div>' +
     '</div>' +
     '</div>';
@@ -440,6 +488,7 @@ function wireCheckout() {
       state.business = pickBusiness.value;
       state.merchant = '';
       resetAddressToBusiness();
+      resetContactToBusiness();
       renderCheckout();
     });
   }
@@ -453,21 +502,27 @@ function wireCheckout() {
     });
   }
 
-  const recipient = byId('recipient');
-  if (recipient) recipient.addEventListener('input', function () { state.contact.recipient = recipient.value; commit(); });
-  const email = byId('email');
-  if (email) email.addEventListener('input', function () { state.contact.email = email.value; commit(); });
-  const phone = byId('phone');
-  if (phone) phone.addEventListener('input', function () { state.contact.phone = phone.value; commit(); });
+  document.querySelectorAll('input[name="shipping-method"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      state.shippingMethod = radio.value;
+      commit();
+      renderCheckout();
+    });
+  });
 
   const editOrder = byId('edit-order');
   if (editOrder) editOrder.addEventListener('click', openCartModal);
 
-  const editBtn = byId('edit-address');
-  if (editBtn) editBtn.addEventListener('click', function () { editingAddress = true; renderCheckout(); });
+  const editBtn = byId('edit-delivery');
+  if (editBtn) editBtn.addEventListener('click', function () { editingDelivery = true; renderCheckout(); });
 
-  const saveBtn = byId('save-address');
+  const saveBtn = byId('save-delivery');
   if (saveBtn) saveBtn.addEventListener('click', function () {
+    state.contact = {
+      firstName: byId('del-first').value.trim(),
+      lastName: byId('del-last').value.trim(),
+      phone: byId('del-phone').value.trim()
+    };
     state.address = {
       company: byId('addr-company').value,
       line1: byId('addr-line1').value,
@@ -478,14 +533,15 @@ function wireCheckout() {
       country: byId('addr-country').value
     };
     commit();
-    editingAddress = false;
+    editingDelivery = false;
     renderCheckout();
   });
 
-  const resetBtn = byId('reset-address');
+  const resetBtn = byId('reset-delivery');
   if (resetBtn) resetBtn.addEventListener('click', function () {
     resetAddressToBusiness();
-    editingAddress = false;
+    resetContactToBusiness();
+    editingDelivery = false;
     renderCheckout();
   });
 
@@ -736,7 +792,7 @@ function confirmCopy(order) {
     title: 'Order ' + esc(order.number) + ' placed',
     body: 'We\u2019ve emailed the operations team. They fulfil the order outside Odin, and the ' +
           'status here updates to In transit once it\u2019s on its way.',
-    moneyKey: 'Paid today',
+    moneyKey: 'Order total',
     moneyVal: esc(money(order.total, order.region)),
     extra: null
   };
@@ -769,6 +825,10 @@ function renderConfirmation(order) {
                     return esc(d.deviceName + ' · ' + d.model);
                   }).join('<br>') +
                 '</span></div>'
+              : '') +
+            (order.shippingMethod && SHIPPING_METHODS[order.shippingMethod]
+              ? '<div class="row"><span class="row__key">Shipping method</span><span class="row__val">' +
+                  esc(SHIPPING_METHODS[order.shippingMethod].name) + '</span></div>'
               : '') +
             '<div class="row"><span class="row__key">Shipping to</span><span class="row__val">' +
               addressLines(order.address).map(esc).join('<br>') +

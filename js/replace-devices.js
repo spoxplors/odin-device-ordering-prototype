@@ -54,7 +54,7 @@
          on the Odin page, the Atlas primary where the page is already Atlas. */
       host.className = '';
       host.innerHTML =
-        '<a class="btn ' + (inAtlas ? 'btn--primary' : 'btn--brand') + '" href="order.html">' +
+        '<a class="btn ' + (inAtlas ? 'btn--primary' : 'btn--brand') + '" href="order.html?new=1">' +
           PLUS_ICON + 'Order Devices</a>';
       return;
     }
@@ -139,7 +139,7 @@
              and clearCart() in js/order.js has already dropped any from a
              previous trip through this dialog. */
           setReplacing([]);
-          location.href = 'order.html';
+          location.href = 'order.html?new=1';
         } else {
           openPicker();
         }
@@ -295,7 +295,7 @@
       const rows = pickerRows().filter(function (d) { return chosen.indexOf(d.id) !== -1; });
 
       setReplacing(rows);
-      location.href = 'order.html';
+      location.href = 'order.html?new=1';
     });
   }
 

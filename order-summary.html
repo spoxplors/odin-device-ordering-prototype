@@ -53,7 +53,7 @@ function paymentLabel(order) {
     case 'card':    return 'Card';
     case 'payout':  return 'Deducted from next payout';
     case 'invoice': return 'Purchase order and invoice, outside Odin';
-    default:        return 'None taken \u2014 100% beta discount';
+    default:        return 'None taken at time of order';
   }
 }
 
@@ -62,7 +62,7 @@ function totalLabel(order) {
   switch (order.paymentMethod) {
     case 'payout':  return 'To be deducted';
     case 'invoice': return 'Order total';
-    default:        return 'Paid';
+    default:        return 'Order total';
   }
 }
 
@@ -101,12 +101,21 @@ function render() {
           row('Business', esc(order.business)) +
           row('Merchant', esc(order.merchant)) +
           row('Delivering to', esc(order.country)) +
+          (order.shippingMethod && SHIPPING_METHODS[order.shippingMethod]
+            ? row('Shipping method', esc(SHIPPING_METHODS[order.shippingMethod].name)) : '') +
           row('Payment', esc(paymentLabel(order))) +
         '</div>' +
       '</div>' +
 
       '<div class="card">' +
-        '<h2 class="t-card-title summary-card__title">Shipping address</h2>' +
+        '<h2 class="t-card-title summary-card__title">Delivery information</h2>' +
+        /* Orders placed before the delivery contact existed carry none. */
+        (order.contact && (order.contact.firstName || order.contact.lastName)
+          ? '<div class="address__block" style="margin-bottom:var(--space-gap-group)">' +
+              '<span class="line__name">' + esc((order.contact.firstName + ' ' + order.contact.lastName).trim()) + '</span>' +
+              (order.contact.phone ? '<span>' + esc(order.contact.phone) + '</span>' : '') +
+            '</div>'
+          : '') +
         '<div class="address__block">' +
           addressLines(order.address).map(function (l) {
             return '<span>' + esc(l) + '</span>';
@@ -142,10 +151,6 @@ function render() {
 
       '<div class="summary summary-lines__totals">' +
         row('Subtotal', esc(money(order.subtotal, order.region))) +
-        (order.discount > 0
-          ? '<div class="row summary__discount"><span class="row__key">BETA discount (100%)</span>' +
-            '<span class="row__val">−' + esc(money(order.discount, order.region)) + '</span></div>'
-          : '') +
         (order.shipping ? row('Shipping', esc(money(order.shipping, order.region))) : '') +
         (order.tax ? row(order.taxLabel || 'Tax', esc(money(order.tax, order.region))) : '') +
         '<div class="row summary__grand"><span class="row__key">' + esc(totalLabel(order)) + '</span>' +

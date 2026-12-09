@@ -54,16 +54,6 @@ document.getElementById('main').innerHTML =
     '<h1 class="t-page-title">Order Devices</h1>' +
     '<div id="cart"></div>' +
   '</div>' +
-  /* Phase 1 only: it promises a 100% beta discount and that nothing is
-     charged, which stops being true the moment Phase 2 is live. */
-  (isPhase2() ? '' :
-  '<div class="callout callout--info" style="margin-bottom:var(--space-gap-section)">' +
-    '<span class="ms" aria-hidden="true">info</span>' +
-    '<span class="callout__body">' +
-      '<span class="callout__title">Device ordering is in beta</span>' +
-      '<span class="callout__text">Orders placed now are fulfilled by the operations team and nothing is charged — a 100% beta discount is applied at checkout.</span>' +
-    '</span>' +
-  '</div>') +
   '<div class="detail">' +
     '<div class="detail__media"><img' + (device.imageOnWhite ? ' class="on-white"' : '') +
       ' src="' + esc(device.image) + '" alt="' + esc(device.name) + '"></div>' +

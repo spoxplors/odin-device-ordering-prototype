@@ -41,9 +41,22 @@ const DEFAULT_STATE = {
   mode: 'merchant',
   business: 'Clubessential',
   merchant: 'Clubessential',
+  /* Phase 1: who the order is for is chosen on the order page before the
+     catalogue shows. `businessChosen` is what lifts that gate; `division` is
+     the first step for a user whose access sits at division level. */
+  division: '',
+  businessChosen: false,
+  /* 'division' | 'business'. What the signed-in user's access covers. Real
+     Odin would read it off the account; here the prototype bar sets it.
+     Phase 1 only. */
+  accessLevel: 'division',
   /* null = use the business's address on file for the current region. */
   address: null,
-  contact: { recipient: '', email: '', phone: '' },
+  /* Delivery contact the user has typed over the business owner on file. All
+     empty means no override: currentContact() then answers with the owner. */
+  contact: { firstName: '', lastName: '', phone: '' },
+  /* 'standard' | 'nextDay'. The checkout always opens on standard. */
+  shippingMethod: 'standard',
   /* Per-device availability and stock as internal ops has edited them, keyed
      by device id: { 'victa-portable': { available: false, stock: 12 } }.
      Only devices that have been edited appear here — everything else falls
@@ -301,6 +314,46 @@ function currentAddress() {
   return Object.assign({}, addresses[currentRegion().code] || addresses.US);
 }
 
+/* The delivery contact defaults to the business owner on file and is only
+   overridden once the user edits it. */
+function contactOverridden() {
+  const c = state.contact || {};
+  return !!(c.firstName || c.lastName || c.phone);
+}
+
+function currentContact() {
+  if (contactOverridden()) return Object.assign({ firstName: '', lastName: '', phone: '' }, state.contact);
+  const owner = businessByName(state.business).owner;
+  return { firstName: owner.firstName, lastName: owner.lastName, phone: owner.phone };
+}
+
+function resetContactToBusiness() {
+  state.contact = { firstName: '', lastName: '', phone: '' };
+  commit();
+}
+
+/* The two ways an order can ship. Standard is included in the price; next day
+   is costed by hand and goes on the final invoice, so neither adds a figure to
+   the order total. */
+const SHIPPING_METHODS = {
+  standard: {
+    label: 'Standard Delivery (2-5 working days)',
+    name: 'Standard Delivery',
+    text: 'Free shipping included in device order price',
+    summary: 'Free'
+  },
+  nextDay: {
+    label: 'Next Day Delivery (Order before 12pm to receive next day)',
+    name: 'Next Day Delivery',
+    text: 'Cost will be calculated and provided on final invoice',
+    summary: 'Calculated on final invoice'
+  }
+};
+
+function currentShippingMethod() {
+  return SHIPPING_METHODS[state.shippingMethod] ? state.shippingMethod : 'standard';
+}
+
 function resetAddressToBusiness() {
   state.address = null;
   commit();
@@ -349,12 +402,11 @@ function clearCart() {
 }
 
 /* ---------- Totals ----------
-   Phase 1 shows the money but never charges it: the beta discount cancels the
-   subtotal exactly, and shipping and tax are not calculated.
+   There is no discount in either phase. Phase 1 shows the order total but
+   takes no payment at the time of order; shipping and tax are not calculated.
 
-   Phase 2 drops the discount and adds shipping and tax from the PLACEHOLDER
-   tables in js/devices-catalogue.js, so there is a real amount for the card or
-   payout choice to act on. Those rates are indicative, not a tax calculation —
+   Phase 2 adds tax from the PLACEHOLDER table in js/devices-catalogue.js, so
+   there is a real amount for the card or payout choice to act on. Those rates are indicative, not a tax calculation —
    the checkout says so on screen. */
 
 function totals() {
@@ -362,21 +414,20 @@ function totals() {
   const subtotal = lines.reduce(function (sum, l) { return sum + l.lineTotal; }, 0);
 
   if (!isPhase2()) {
-    const discount = subtotal * BETA_DISCOUNT_RATE;
     return {
       lines: lines,
       subtotal: subtotal,
-      discount: discount,
+      discount: 0,
       shipping: 0,
       tax: 0,
       taxLabel: 'Tax',
       taxNote: null,
-      total: subtotal - discount
+      total: subtotal
     };
   }
 
   /* Nothing in the cart means nothing to ship, so the flat rate stays off. */
-  const shipping = lines.length ? shippingFor(state.region) : 0;
+  const shipping = 0;
   const band = taxFor(state.region);
   const tax = (subtotal + shipping) * band.rate;
 
@@ -418,7 +469,8 @@ function submitOrder() {
     region: state.region,
     country: currentRegion().country,
     address: currentAddress(),
-    contact: Object.assign({}, state.contact),
+    contact: currentContact(),
+    shippingMethod: currentShippingMethod(),
     /* Snapshotted onto the order, so the summary still shows what this order
        replaced long after state.replacing has been cleared for the next one. */
     replacing: replacingDevices(),
@@ -439,6 +491,10 @@ function submitOrder() {
   state.orders.unshift(order);
   takeStockForOrder(order.lines);
   clearCart();
+  state.shippingMethod = 'standard';
+  /* The next order starts by choosing its business again. */
+  state.businessChosen = false;
+  state.division = '';
   commit();
   return order;
 }
