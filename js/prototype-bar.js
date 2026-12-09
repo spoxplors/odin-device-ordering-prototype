@@ -28,9 +28,21 @@
     return { value: code, label: REGIONS[code].label };
   });
 
-  const MODES = [
+  /* Same two modes in both phases; only the wording changes. Phase 1 is the
+     Ops/BU launch, so the people ordering are named by role, not as a
+     merchant. 'ops' and 'merchant' stay the stored values either way. */
+  const MODES_PHASE_1 = [
+    { value: 'ops', label: 'Central Ops' },
+    { value: 'merchant', label: 'BU / BMS User' }
+  ];
+  const MODES_PHASE_2 = [
     { value: 'merchant', label: 'Merchant' },
     { value: 'ops', label: 'Internal ops' }
+  ];
+
+  const ACCESS_LEVELS = [
+    { value: 'division', label: 'Division' },
+    { value: 'business', label: 'Business' }
   ];
 
   const MERCHANT_TYPES = [
@@ -74,7 +86,9 @@
       '<span class="proto-bar__brand"><span class="proto-bar__dot"></span>Prototype settings</span>' +
       group('proto-phase', 'Phase', PHASES, state.phase, false) +
       group('proto-region', 'Region', REGION_OPTIONS, state.region, false) +
-      group('proto-mode', 'Ordering as', MODES, state.mode, false) +
+      group('proto-mode', 'Ordering as', phase1 ? MODES_PHASE_1 : MODES_PHASE_2, state.mode, false) +
+      group('proto-access', 'Access level', ACCESS_LEVELS, state.accessLevel, !phase1,
+            phase1 ? '' : 'Phase 1 only') +
       group('proto-merchant-type', 'Merchant type', MERCHANT_TYPES, state.merchantType, phase1,
             phase1 ? 'Phase 2 only' : '') +
       '<span class="proto-bar__spacer"></span>' +
@@ -102,6 +116,15 @@
       /* Same rule the checkout applied when this control lived there: ops has
          to choose a merchant deliberately, so the inherited one is cleared. */
       state.merchant = this.value === 'ops' ? '' : businessByName(state.business).merchants[0];
+      commit();
+      reloadWithoutPhase();
+    });
+
+    bar.querySelector('#proto-access').addEventListener('change', function () {
+      state.accessLevel = this.value;
+      /* A different level means a different picker, so start it again. */
+      state.businessChosen = false;
+      state.division = '';
       commit();
       reloadWithoutPhase();
     });

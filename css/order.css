@@ -190,23 +190,49 @@
 
 /* ---------- Checkout ---------- */
 
-/* Without the old outer panel the checkout carries its own surface, so the
-   two columns and the divider between them still read as one object. */
 .atlas .checkout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 0;
-  background: var(--color-background-surface-raised-1);
-  border: var(--border-default) solid var(--color-border-default);
-  border-radius: var(--radius-large);
-  overflow: hidden;
+  max-width: 1200px;
 }
-.atlas .checkout__left { padding: var(--space-padding-page) var(--space-padding-page) 64px; }
-.atlas .checkout__left-inner { max-width: 560px; margin-left: auto; }
+.atlas .checkout__left { padding: var(--space-padding-page) var(--space-padding-page) 64px 0; }
+.atlas .checkout__left-inner { max-width: none; margin-left: 0; }
+
+/* Scrolling: the title bar stays put, the order summary holds under it, and
+   the form column scrolls up beneath the bar. The bar needs a solid background
+   or the right column would show through it. Its height is fixed (36px title
+   line + 16px above and below) so the summary knows where to stop. */
+.atlas .page__head--sticky {
+  --sticky-head-h: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  position: sticky;
+  /* Odin's content area has 32px of padding and sticky offsets stop at its
+     inner edge, so -32px is what takes the bar to the very top. */
+  top: -32px;
+  z-index: 5;
+  height: var(--sticky-head-h);
+  margin-bottom: 0;
+  padding: 8px 0 16px;
+  box-sizing: border-box;
+  background: var(--gray-50);
+}
+/* Tucked up against the title instead of a full gap above it. */
+.atlas .page__head--sticky .back-link { margin-bottom: 0; }
+.atlas .checkout__left-inner {
+  position: sticky;
+  top: calc(var(--sticky-head-h, 92px) - 32px);
+  /* If the order is long, the summary scrolls itself rather than running
+     off the bottom of the screen. */
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+}
 .atlas .checkout__right {
   padding: var(--space-padding-page);
-  background: var(--color-background-surface-sunken);
-  border-left: var(--border-default) solid var(--color-border-default);
   display: flex; flex-direction: column; gap: var(--space-gap-group);
 }
 
@@ -246,9 +272,7 @@
    target. Selected takes the brand border and subtle wash the chip uses, so a
    chosen option reads the same way across the flow. */
 
-/* Dead since the card / payout choice came off the checkout — nothing renders
-   a .pay-option any more. Kept, like the .flowbar and .controls rules, so the
-   choice can be put back as it was. */
+/* The radio card: used by the checkout's Shipping method. */
 .atlas .pay-options { display: flex; flex-direction: column; gap: var(--space-gap-related); margin-top: var(--space-gap-group); }
 
 .atlas .pay-option {
@@ -261,8 +285,12 @@
   border-radius: var(--radius-default);
   cursor: pointer;
 }
+.atlas .pay-option { border-color: var(--color-border-default); border-radius: var(--radius-large);
+  padding: var(--space-gap-group); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06); }
 .atlas .pay-option:hover { border-color: var(--color-border-brand); }
-.atlas .pay-option.is-selected { border-color: var(--color-border-brand); background: var(--color-background-brand-subtle); }
+/* Selected: a 2px brand edge (the extra pixel is a ring, so nothing shifts) on the subtle brand wash. */
+.atlas .pay-option.is-selected { border-color: var(--color-border-brand); background: var(--color-background-brand-subtle);
+  box-shadow: 0 0 0 1px var(--color-border-brand); }
 .atlas .pay-option:focus-within { outline: var(--border-focus-width) solid var(--color-border-focus); outline-offset: var(--border-focus-offset); }
 
 /* Sized to sit on the first line of the title beside it. */
@@ -546,8 +574,7 @@
 
 @media (max-width: 1100px) {
   .atlas .grid, .atlas .detail, .atlas .checkout, .atlas .form-grid { grid-template-columns: minmax(0, 1fr); }
-  .atlas .checkout__left-inner { max-width: none; margin-left: 0; }
-  .atlas .checkout__right { border-left: 0; border-top: var(--border-default) solid var(--color-border-default); }
+  .atlas .checkout__left-inner { position: static; max-height: none; overflow: visible; }
 
   /* The thumbnail and name keep the first row; price, stepper, remove and
      total wrap under them rather than shrinking. */
@@ -555,3 +582,22 @@
   .atlas .cart-line__unit, .atlas .cart-line .qty, .atlas .cart-line__remove, .atlas .cart-line__total { grid-column: 2; }
   .atlas .cart-line__total { text-align: left; }
 }
+
+
+/* ---------- Business gate: pick who the order is for (Phase 1) ---------- */
+.atlas .gate { margin-bottom: var(--space-gap-section); }
+.atlas .gate__copy {
+  margin: var(--space-gap-related) 0 var(--space-gap-group);
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-default-size);
+  line-height: var(--type-body-default-line-height);
+}
+.atlas .gate__fields { display: flex; flex-direction: column; gap: var(--space-gap-group); max-width: 480px; }
+.atlas .gate--chosen { display: flex; align-items: center; gap: var(--space-gap-related); }
+.atlas .gate__label { color: var(--color-text-secondary); }
+
+
+/* ---------- Orders: table filters ---------- */
+.atlas .filters { display: flex; flex-wrap: wrap; gap: var(--space-gap-group); margin-bottom: var(--space-gap-group); }
+.atlas .filters[hidden] { display: none; }
+.atlas .filters__select { width: 240px; }

@@ -122,11 +122,6 @@ const DEVICE_SUPPLY_DEFAULTS = {
   'lane-3600': { available: true, stock: 6 }
 };
 
-/* Every Phase 1 order is 100% discounted while the ordering flow is in beta,
-   so nothing is ever charged. Phase 2 drops the discount and charges the real
-   total, which is why this is applied per phase rather than globally. */
-const BETA_DISCOUNT_RATE = 1;
-
 function taxFor(regionCode) {
   return regionOf(regionCode).tax;
 }
@@ -249,9 +244,14 @@ function devicesForRegion(regionCode) {
    customer data belongs in this file — every business, address and postcode
    below is invented. Each business has one address per region, because the
    region is the delivery destination and an address has to match it. */
+/* Each business belongs to one division. Division names are invented, like the
+   rest of this list. */
 const BUSINESSES = [
   {
     name: 'Clubessential',
+    division: 'Golf & Clubs',
+    /* The business owner on file. Invented, like everything in this list. */
+    owner: { firstName: 'Jordan', lastName: 'Ellis', phone: '+1 513 555 0142' },
     merchants: ['Clubessential', 'Clubessential Golf', 'CE Hospitality'],
     addresses: {
       US: {
@@ -276,6 +276,9 @@ const BUSINESSES = [
   },
   {
     name: 'ForeUp',
+    division: 'Golf & Clubs',
+    /* The business owner on file. Invented, like everything in this list. */
+    owner: { firstName: 'Priya', lastName: 'Natarajan', phone: '+1 801 555 0178' },
     merchants: ['ForeUp', 'ForeUp Pro Shop'],
     addresses: {
       US: {
@@ -300,6 +303,9 @@ const BUSINESSES = [
   },
   {
     name: 'Vermont Systems',
+    division: 'Fitness & Recreation',
+    /* The business owner on file. Invented, like everything in this list. */
+    owner: { firstName: 'Marcus', lastName: 'Hale', phone: '+1 802 555 0131' },
     merchants: ['Vermont Systems', 'Vermont Rec'],
     addresses: {
       US: {
@@ -318,6 +324,87 @@ const BUSINESSES = [
         city: 'Winnipeg',
         region: 'MB',
         postcode: 'R3B 2B3',
+        country: 'Canada'
+      }
+    }
+  },
+  {
+    name: 'ClubReady',
+    division: 'Fitness & Recreation',
+    /* The business owner on file. Invented, like everything in this list. */
+    owner: { firstName: 'Dana', lastName: 'Whitfield', phone: '+1 512 555 0166' },
+    merchants: ['ClubReady', 'ClubReady Studios'],
+    addresses: {
+      US: {
+        company: 'ClubReady LLC',
+        line1: '4800 Lakeshore Boulevard',
+        line2: 'Suite 400',
+        city: 'Austin',
+        region: 'TX',
+        postcode: '78701',
+        country: 'United States'
+      },
+      CA: {
+        company: 'ClubReady Canada Inc',
+        line1: '88 Queen Street East',
+        line2: 'Floor 5',
+        city: 'Toronto',
+        region: 'ON',
+        postcode: 'M5C 1S6',
+        country: 'Canada'
+      }
+    }
+  },
+  {
+    name: 'PrestoSports',
+    division: 'Golf & Clubs',
+    /* The business owner on file. Invented, like everything in this list. */
+    owner: { firstName: 'Elena', lastName: 'Garrido', phone: '+1 207 555 0119' },
+    merchants: ['PrestoSports'],
+    addresses: {
+      US: {
+        company: 'PrestoSports Inc',
+        line1: '310 Harbor Way',
+        line2: '',
+        city: 'Portland',
+        region: 'ME',
+        postcode: '04101',
+        country: 'United States'
+      },
+      CA: {
+        company: 'PrestoSports Canada Inc',
+        line1: '1200 Barrington Street',
+        line2: '',
+        city: 'Halifax',
+        region: 'NS',
+        postcode: 'B3J 1Y9',
+        country: 'Canada'
+      }
+    }
+  },
+  {
+    name: 'VAP Integration',
+    division: 'Fitness & Recreation',
+    /* The business owner on file. Invented, like everything in this list. */
+    owner: { firstName: 'Sam', lastName: 'Okafor', phone: '+1 614 555 0153' },
+    merchants: ['VAP Integration', 'VAP Events'],
+    addresses: {
+      US: {
+        company: 'VAP Integration Inc',
+        line1: '900 Commerce Drive',
+        line2: 'Suite 120',
+        city: 'Columbus',
+        region: 'OH',
+        postcode: '43215',
+        country: 'United States'
+      },
+      CA: {
+        company: 'VAP Integration Canada Inc',
+        line1: '350 Albert Street',
+        line2: 'Suite 300',
+        city: 'Ottawa',
+        region: 'ON',
+        postcode: 'K1R 7X7',
         country: 'Canada'
       }
     }

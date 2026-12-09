@@ -28,8 +28,12 @@
         <div id="cart"></div>
       </div>
 
-      <div class="grid" id="grid"></div>
+      <div id="business-gate"></div>
+
+      <div id="catalogue" hidden>
+        <div class="grid" id="grid"></div>
       <p class="empty-state" id="empty" hidden>No devices are available to order.</p>
+      </div>
     </div>
   </div>
 </template>
@@ -78,9 +82,113 @@ function renderGrid() {
   }).join('');
 }
 
-document.getElementById('cart').innerHTML = cartButtonHtml();
+/* ---------- Business gate (Phase 1) ----------
 
-renderGrid();
+   Before the catalogue shows, the person ordering says which business the
+   order is for: what is on sale depends on the business's region, and every
+   later step — address, merchant, the order record — hangs off it. A user
+   with division-level access picks a division first and then a business from
+   inside it; a user with business-level access picks a business directly.
+   Phase 2 keeps the catalogue as it was. */
+
+/* Arriving from the Devices page's Order Devices button starts a fresh order
+   for a business. Coming back from a device page does not, so the choice
+   survives browsing. */
+if (new URLSearchParams(location.search).get('new') === '1') {
+  state.businessChosen = false;
+  state.division = '';
+  commit();
+  history.replaceState(null, '', location.pathname);
+}
+
+function gateActive() { return !isPhase2() && !state.businessChosen; }
+
+function divisionNames() {
+  return BUSINESSES.reduce(function (list, b) {
+    if (list.indexOf(b.division) === -1) list.push(b.division);
+    return list;
+  }, []);
+}
+
+function businessesToPick() {
+  if (state.accessLevel === 'business') return BUSINESSES;
+  return BUSINESSES.filter(function (b) { return b.division === state.division; });
+}
+
+function selectField(id, label, placeholder, optionList, selected, disabled) {
+  const opts = ['<option value="">' + esc(placeholder) + '</option>'].concat(optionList.map(function (o) {
+    return '<option' + (o === selected ? ' selected' : '') + '>' + esc(o) + '</option>';
+  })).join('');
+  return '<label class="field"><span class="field__label">' + esc(label) + '</span>' +
+    '<span class="input"><select id="' + id + '"' + (disabled ? ' disabled' : '') + '>' + opts + '</select>' +
+    '<span class="ms ms--secondary" aria-hidden="true">keyboard_arrow_down</span></span></label>';
+}
+
+function chooseBusiness(name) {
+  state.business = name;
+  /* Ops chooses the merchant deliberately at checkout; anyone else orders for
+     the business's own merchant. Same rule the prototype bar applies. */
+  state.merchant = isOps() ? '' : businessByName(name).merchants[0];
+  state.businessChosen = true;
+  resetAddressToBusiness();
+  resetContactToBusiness();
+  render();
+}
+
+function renderGate() {
+  const byDivision = state.accessLevel !== 'business';
+  document.getElementById('business-gate').innerHTML =
+    '<section class="card gate">' +
+      '<h2 class="t-card-title">Select the business you are ordering for</h2>' +
+      '<p class="gate__copy">Choose the business this order is for. Once you have, you will see the devices ' +
+        'available to order the business\'s region.</p>' +
+      '<div class="gate__fields">' +
+        (byDivision ? selectField('pick-division', 'Division', 'Select a division', divisionNames(), state.division, false) : '') +
+        selectField('pick-business', 'Business', byDivision && !state.division ? 'Select a division first' : 'Select a business',
+          businessesToPick().map(function (b) { return b.name; }), '', byDivision && !state.division) +
+      '</div>' +
+    '</section>';
+
+  const division = document.getElementById('pick-division');
+  if (division) {
+    division.addEventListener('change', function () {
+      state.division = division.value;
+      commit();
+      renderGate();
+    });
+  }
+  document.getElementById('pick-business').addEventListener('change', function () {
+    if (this.value) chooseBusiness(this.value);
+  });
+}
+
+/* Once chosen, the business stays in view above the catalogue with a way back
+   to the picker. */
+function renderChosen() {
+  document.getElementById('business-gate').innerHTML =
+    '<div class="gate gate--chosen">' +
+      '<span class="gate__label">Ordering for</span>' +
+      '<strong>' + esc(state.business) + '</strong>' +
+      '<button class="btn btn--tertiary btn--small" type="button" id="change-business">Change</button>' +
+    '</div>';
+  document.getElementById('change-business').addEventListener('click', function () {
+    state.businessChosen = false;
+    commit();
+    render();
+  });
+}
+
+function render() {
+  document.getElementById('cart').innerHTML = cartButtonHtml();
+  const gated = gateActive();
+  document.getElementById('catalogue').hidden = gated;
+  if (gated) renderGate();
+  else if (!isPhase2()) renderChosen();
+  else document.getElementById('business-gate').innerHTML = '';
+  if (!gated) renderGrid();
+}
+
+render();
 </script>
 </body>
 </html>

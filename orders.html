@@ -32,6 +32,7 @@
              js/replace-devices.js runs. -->
         <div id="order-action"></div>
       </div>
+      <div class="filters" id="filters" hidden></div>
       <div class="card card--flush" id="panel"></div>
     </div>
   </div>
@@ -68,6 +69,59 @@ function orderType(order) {
   return (order.replacing || []).length ? 'Replacement devices' : 'New devices';
 }
 
+/* The division an order's business sits in, read from the business list. An
+   order whose business is no longer on it has none. */
+function orderDivision(order) {
+  const b = BUSINESSES.filter(function (x) { return x.name === order.business; })[0];
+  return b ? b.division : '';
+}
+
+/* What the two selects are set to; '' is "Select Division" / "Select Business",
+   meaning no filter. */
+const filter = { division: '', business: '' };
+
+function selectHtml(id, placeholder, values, selected) {
+  return '<span class="input filters__select"><select id="' + id + '" aria-label="' + esc(placeholder) + '">' +
+    '<option value="">' + esc(placeholder) + '</option>' +
+    values.map(function (v) {
+      return '<option' + (v === selected ? ' selected' : '') + '>' + esc(v) + '</option>';
+    }).join('') +
+  '</select><span class="ms ms--secondary" aria-hidden="true">keyboard_arrow_down</span></span>';
+}
+
+function renderFilters() {
+  const box = document.getElementById('filters');
+  box.hidden = !state.orders.length;
+  if (box.hidden) return;
+
+  const divisions = BUSINESSES.reduce(function (list, b) {
+    if (list.indexOf(b.division) === -1) list.push(b.division);
+    return list;
+  }, []);
+  /* Choosing a division narrows the business list to the ones inside it. */
+  const businesses = BUSINESSES.filter(function (b) {
+    return !filter.division || b.division === filter.division;
+  }).map(function (b) { return b.name; });
+
+  box.innerHTML =
+    selectHtml('filter-division', 'Select Division', divisions, filter.division) +
+    selectHtml('filter-business', 'Select Business', businesses, filter.business);
+
+  document.getElementById('filter-division').addEventListener('change', function () {
+    filter.division = this.value;
+    /* A business outside the new division can no longer be selected. */
+    if (filter.business && filter.division && BUSINESSES.filter(function (b) {
+      return b.name === filter.business && b.division === filter.division;
+    }).length === 0) filter.business = '';
+    renderFilters();
+    render();
+  });
+  document.getElementById('filter-business').addEventListener('change', function () {
+    filter.business = this.value;
+    render();
+  });
+}
+
 function render() {
   const panel = document.getElementById('panel');
 
@@ -77,14 +131,25 @@ function render() {
     return;
   }
 
+  const shown = state.orders.filter(function (o) {
+    return (!filter.division || orderDivision(o) === filter.division) &&
+           (!filter.business || o.business === filter.business);
+  });
+
+  if (!shown.length) {
+    panel.innerHTML = '<p class="empty-state">No orders match these filters.</p>';
+    return;
+  }
+
   panel.innerHTML =
     '<table class="otable">' +
       '<thead><tr>' +
-        '<th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Merchant</th>' +
+        '<th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Division</th>' +
+        '<th scope="col">Business</th>' +
         '<th scope="col">Devices</th><th scope="col">Order type</th>' +
         '<th scope="col">Shipping to</th><th scope="col">Total</th><th scope="col">Status</th>' +
       '</tr></thead><tbody>' +
-      state.orders.map(function (o) {
+      shown.map(function (o) {
         const devices = o.lines.map(function (l) { return l.qty + ' × ' + l.name; }).join(', ');
         const dest = [o.address.city, o.address.country].filter(Boolean).join(', ');
         const href = 'order-summary.html?no=' + encodeURIComponent(o.number);
@@ -93,7 +158,8 @@ function render() {
         return '<tr class="otable__row" data-href="' + esc(href) + '">' +
           '<td><a class="link" href="' + esc(href) + '">' + esc(o.number) + '</a></td>' +
           '<td>' + esc(formatPlaced(o.placedAt)) + '</td>' +
-          '<td>' + esc(o.merchant) + '</td>' +
+          '<td>' + esc(orderDivision(o)) + '</td>' +
+          '<td>' + esc(o.business) + '</td>' +
           '<td>' + esc(devices) + '</td>' +
           '<td>' + esc(orderType(o)) + '</td>' +
           '<td>' + esc(dest) + '</td>' +
@@ -113,6 +179,7 @@ document.getElementById('panel').addEventListener('click', function (e) {
   if (row) location.href = row.dataset.href;
 });
 
+renderFilters();
 render();
 </script>
 </body>
