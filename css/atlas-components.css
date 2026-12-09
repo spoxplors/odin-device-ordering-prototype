@@ -283,6 +283,7 @@
 .atlas .badge--brand { background: var(--color-background-brand-subtle); color: var(--color-text-brand); }
 .atlas .badge--warning { background: var(--color-background-warning-subtle); color: var(--color-text-warning); }
 .atlas .badge--success { background: var(--color-background-success-subtle); color: var(--color-text-success); }
+.atlas .badge--error { background: var(--color-background-error-subtle); color: var(--color-text-error); }
 .atlas .badge--neutral { background: var(--color-background-info-subtle); color: var(--color-text-secondary); }
 
 /* ==========================================================================
@@ -511,6 +512,8 @@
   transform: translateX(var(--space-gap-group));
   transition: opacity 180ms ease, transform 180ms ease, visibility 180ms;
 }
+
+.atlas .flow-toast--top { top: var(--space-padding-page); bottom: auto; }
 
 .atlas .flow-toast.is-visible {
   opacity: 1;

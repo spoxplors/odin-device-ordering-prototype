@@ -9,11 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=2">
-<link rel="stylesheet" href="css/atlas.css?v=2">
-<link rel="stylesheet" href="css/atlas-components.css?v=2">
-<link rel="stylesheet" href="css/order.css?v=2">
-<link rel="stylesheet" href="css/prototype-bar.css?v=2">
+<link rel="stylesheet" href="css/styles.css?v=7">
+<link rel="stylesheet" href="css/atlas.css?v=7">
+<link rel="stylesheet" href="css/atlas-components.css?v=7">
+<link rel="stylesheet" href="css/order.css?v=7">
+<link rel="stylesheet" href="css/prototype-bar.css?v=7">
 </head>
 <body>
 
@@ -26,10 +26,10 @@
   </div>
 </template>
 
-<script src="js/shell.js?v=2"></script>
-<script src="js/devices-catalogue.js?v=2"></script>
-<script src="js/order.js?v=2"></script>
-<script src="js/prototype-bar.js?v=2"></script>
+<script src="js/shell.js?v=7"></script>
+<script src="js/devices-catalogue.js?v=7"></script>
+<script src="js/order.js?v=7"></script>
+<script src="js/prototype-bar.js?v=7"></script>
 <script>
 renderShell('device-list').append(document.getElementById('page-template').content);
 
@@ -751,7 +751,7 @@ function confirmCopy(order) {
       iconClass: ' confirm__icon--neutral',
       title: 'Order ' + esc(order.number) + ' sent to your sales rep',
       body: 'Your sales rep sends a purchase order and invoice outside Odin. Operations fulfils ' +
-            'the order once that is settled, and the status here updates to In transit when it ' +
+            'the order once that is settled, and the status here updates to Shipped when it ' +
             'is on its way.',
       moneyKey: 'Order total',
       moneyVal: esc(money(order.total, order.region)),
@@ -765,7 +765,7 @@ function confirmCopy(order) {
       iconClass: '',
       title: 'Order ' + esc(order.number) + ' placed',
       body: 'We\u2019ve emailed the operations team. They fulfil the order outside Odin, and the ' +
-            'status here updates to In transit once it\u2019s on its way.',
+            'status here updates to Shipped once it\u2019s on its way.',
       moneyKey: 'To be deducted',
       moneyVal: esc(money(order.total, order.region)) + ' from your ' + esc(nextPayoutMonth()) + ' payout',
       extra: null
@@ -778,7 +778,7 @@ function confirmCopy(order) {
       iconClass: '',
       title: 'Order ' + esc(order.number) + ' placed',
       body: 'Payment went through and we\u2019ve emailed the operations team. They fulfil the ' +
-            'order outside Odin, and the status here updates to In transit once it\u2019s on its way.',
+            'order outside Odin, and the status here updates to Shipped once it\u2019s on its way.',
       moneyKey: 'Paid today',
       moneyVal: esc(money(order.total, order.region)) + ' by card',
       extra: null
@@ -791,7 +791,7 @@ function confirmCopy(order) {
     iconClass: '',
     title: 'Order ' + esc(order.number) + ' placed',
     body: 'We\u2019ve emailed the operations team. They fulfil the order outside Odin, and the ' +
-          'status here updates to In transit once it\u2019s on its way.',
+          'status here updates to Shipped once it\u2019s on its way.',
     moneyKey: 'Order total',
     moneyVal: esc(money(order.total, order.region)),
     extra: null

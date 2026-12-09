@@ -601,3 +601,41 @@
 .atlas .filters { display: flex; flex-wrap: wrap; gap: var(--space-gap-group); margin-bottom: var(--space-gap-group); }
 .atlas .filters[hidden] { display: none; }
 .atlas .filters__select { width: 240px; }
+
+
+/* ---------- Order status actions, modal and history ----------
+   The two header buttons are tinted rather than outlined: brand for the
+   expected action, error for the destructive one. */
+.atlas .page__actions { display: flex; gap: var(--space-gap-group); }
+.atlas .btn--tint { background: var(--color-background-brand-subtle); border-color: transparent; color: var(--color-text-brand); }
+.atlas .btn--tint:hover { background: var(--color-background-brand-subtle); border-color: var(--color-border-brand, currentColor); }
+.atlas .btn--tint-error {
+  background: var(--color-background-surface-raised-1);
+  border-color: var(--color-border-default);
+  color: var(--color-text-error);
+  box-shadow: var(--shadow-button-contained);
+}
+.atlas .btn--tint-error:hover { background: var(--color-background-error-subtle); }
+.atlas .btn--danger { background: var(--color-background-error-default); border-color: var(--color-background-error-default); color: var(--color-text-on-error); }
+.atlas .btn--danger:hover { background: var(--color-background-error-hover); border-color: var(--color-background-error-hover); }
+
+.atlas .modal__dialog--small { max-width: 480px; }
+.atlas .modal__body--text { display: flex; flex-direction: column; gap: var(--space-gap-group); padding: var(--space-padding-hero); }
+.atlas .modal__body--text p { margin: 0; }
+.atlas .modal__foot--actions { flex-direction: row; justify-content: flex-end; align-items: center; }
+
+.atlas .history { margin-top: var(--space-gap-section); }
+.atlas .history h2 { margin: 0; }
+.atlas .history__sub { margin: var(--space-gap-pair) 0 var(--space-gap-group); }
+.atlas .timeline { list-style: none; margin: 0; padding: 0; }
+.atlas .timeline__item { position: relative; display: flex; gap: var(--space-gap-group); padding-bottom: var(--space-gap-section); }
+.atlas .timeline__item--last { padding-bottom: 0; }
+.atlas .timeline__dot { flex: none; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%; background: var(--color-border-default); }
+.atlas .timeline__item:not(.timeline__item--last)::before {
+  content: ''; position: absolute; left: 5px; top: 24px; bottom: 4px; width: 2px; background: var(--color-border-default);
+}
+.atlas .timeline__body { display: flex; flex-direction: column; gap: 2px; }
+.atlas .timeline__title { display: flex; align-items: center; gap: var(--space-gap-related); margin-bottom: 2px; }
+
+/* Status badges are rectangular: Atlas small radius (4px) in place of the pill. */
+.atlas .badge--status { border-radius: var(--radius-small); }
