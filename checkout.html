@@ -158,7 +158,17 @@ function orderingForBlock() {
   const business = businessByName(state.business);
 
   let picker;
-  if (!ops) {
+  if (!isPhase2()) {
+    /* Phase 1, Central Ops and BU / BMS User alike: who the order is for was
+       chosen on the order page, so it is shown here read-only, not asked
+       again. The division is the business's own, which is also what a user
+       with business-level access never had to pick. */
+    const readonly = function (label, value) {
+      return '<label class="field"><span class="field__label">' + esc(label) + '</span>' +
+        '<span class="input input--readonly"><input type="text" readonly value="' + esc(value) + '"></span></label>';
+    };
+    picker = readonly('Division', business.division) + readonly('Business', business.name);
+  } else if (!ops) {
     picker = '<div class="address__block">' +
       '<span class="line__name">' + esc(state.merchant) + '</span>' +
       '<span>' + esc(state.business) + '</span>' +
@@ -190,7 +200,8 @@ function orderingForBlock() {
 }
 
 function merchantMissing() {
-  return state.mode === 'ops' && !state.merchant;
+  /* Phase 1 never asks for a merchant: the business is the selection. */
+  return isPhase2() && state.mode === 'ops' && !state.merchant;
 }
 
 /* ---------- Totals ---------- */
@@ -391,6 +402,12 @@ function supplyCallout(issues) {
 }
 
 function renderCheckout() {
+  /* Phase 1 orders for the business's own merchant; state saved while ops was
+     still choosing one can have none. */
+  if (!isPhase2() && !state.merchant) {
+    state.merchant = businessByName(state.business).merchants[0];
+    commit();
+  }
   const t = totals();
   const issues = cartIssues();
 
