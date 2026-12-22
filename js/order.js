@@ -523,11 +523,13 @@ function orderHistory(order) {
     : [{ event: 'Order placed', status: orderStatus(order), at: order.placedAt, by: ORDER_ACTORS.ops }];
 }
 
-function setOrderStatus(order, status) {
+function setOrderStatus(order, status, tracking) {
   order.history = orderHistory(order).concat([
-    { event: 'Order status updated', status: status, at: new Date().toISOString(), by: currentActorName() }
+    { event: 'Order status updated', status: status, at: new Date().toISOString(), by: currentActorName(),
+      tracking: tracking || '' }
   ]);
   order.status = status;
+  if (tracking) order.trackingNumber = tracking;
   commit();
 }
 
